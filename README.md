@@ -22,7 +22,6 @@
   <a href="docs/deployment.md">🐳 部署指南</a> ·
   <a href="#-认证体系">🔐 认证体系</a> ·
   <a href="#-功能特性">✨ 功能特性</a> ·
-  <a href="#-技术栈">🛠 技术栈</a> ·
   <a href="#-项目文档">📚 文档</a>
 </p>
 
@@ -125,34 +124,6 @@
 - **数据库** SQLite（默认）/ MySQL 8.0+ / PostgreSQL 14+
 - **可选** Redis（缓存 / Celery 任务队列）
 
-### 开发环境搭建
-
-```bash
-# 1. 克隆仓库
-git clone <仓库地址>
-cd iSpaceDoc
-
-# 2. 创建虚拟环境（推荐）
-python -m venv .venv
-source .venv/bin/activate  # Linux / macOS
-# .venv\Scripts\activate   # Windows
-
-# 3. 安装依赖
-pip install -r requirements.txt
-
-# 4. 初始化数据库
-python manage.py makemigrations
-python manage.py migrate
-
-# 5. 创建管理员
-python manage.py createsuperuser
-
-# 6. 启动开发服务器
-python manage.py runserver
-```
-
-访问 **http://127.0.0.1:8000**。
-
 ### 配置文件
 
 配置文件位于 `config/conf/config.ini`，支持通过环境变量切换：
@@ -174,7 +145,6 @@ python manage.py rebuild_index            # 重建搜索索引（Whoosh）
 python manage.py sync_wecom_contacts      # 企业微信通讯录同步
 python manage.py sync_ldap --dry-run      # LDAP 同步预览
 python manage.py send_daily_digest        # 发送每日摘要邮件
-python manage.py test backend.apps.doc    # 运行测试
 ```
 
 ---
@@ -271,26 +241,6 @@ python manage.py sync_ldap                           # 正式同步
 ```
 
 管理后台 `/admin/system/auth/` 提供可视化配置界面，支持同步触发和状态查询。
-
----
-
-## 🛠 技术栈
-
-| 类别               | 技术                                                      | 说明                |
-| ------------------ | --------------------------------------------------------- | ------------------- |
-| **后端框架** | Django 4.2 + Django REST Framework                        | Python Web 框架     |
-| **异步服务** | FastAPI + Uvicorn                                         | 健康检查 / 系统 API |
-| **任务队列** | Celery + Redis                                            | 异步任务 / 定时调度 |
-| **数据库**   | SQLite / MySQL 8.0+ / PostgreSQL 14+                      | 可配置切换          |
-| **搜索引擎** | Whoosh + jieba / Elasticsearch / Meilisearch              | 中文分词搜索        |
-| **缓存**     | Redis / LocMemCache / 数据库缓存                          | 可配置切换          |
-| **前端**     | Vanilla JS + SPA 路由 + LayUI + SortableJS                | 无框架              |
-| **编辑器**   | Vditor (Markdown IR) + Luckysheet (电子表格)              | —                  |
-| **样式系统** | CSS Custom Properties · 暖色调深色/亮色双主题            | —                  |
-| **认证**     | OIDC · OAuth 2.0 · LDAP · 企业微信 · 钉钉 · 本地密码 | 多后端可插拔        |
-| **存储**     | 本地文件系统 / 阿里云 OSS / 腾讯云 COS / AWS S3 兼容      | —                  |
-| **部署**     | Docker Compose · uWSGI · Alpine Linux                   | 一键部署            |
-| **日志**     | Python logging + Loguru（按日滚动，保留 30 天）           | —                  |
 
 ---
 
