@@ -29,6 +29,10 @@ class ChunkedUpload(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
         related_name="chunked_uploads", verbose_name="上传用户",
     )
+    doc = models.ForeignKey(
+        "app_doc.Doc", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="chunked_uploads", verbose_name="所属文档",
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="创建时间")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="更新时间")
 

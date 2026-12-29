@@ -22,7 +22,7 @@ def get_doc_parent(value):
     if int(value) != 0:
         try:
             data = Doc.objects.get(id=int(value))
-        except:
+        except Exception:
             data = _('无上级文档')
         return data
     else:
@@ -48,14 +48,14 @@ def get_doc_next(value):
                     parentdoc = Doc.objects.get(id=doc.parent_doc)
                     parents = Doc.objects.filter(parent_doc=parentdoc.parent_doc, status=1).order_by('sort')
                     parent_list = [d.id for d in parents]
-                except:
+                except Exception:
                     return None
                 if parent_list.index(parentdoc.id) == len(parent_list) - 1:
                     try:
                         parentdoc2 = Doc.objects.get(id=parentdoc.parent_doc)
                         parents2 = Doc.objects.filter(parent_doc=parentdoc2.parent_doc, status=1).order_by('sort')
                         parent_list2 = [d.id for d in parents2]
-                    except:
+                    except Exception:
                         return None
                     if parent_list2.index(parentdoc2.id) == len(parent_list2) - 1:
                         next_doc = None

@@ -45,6 +45,7 @@ docker run -d \
   -p 8000:8000 \
   -e ISDOC_CONFIG=config-lite.ini \
   -e SECRET_KEY=your-secret-key \
+  -e ALLOWED_HOSTS=localhost,127.0.0.1 \
   -v ~/ispacedoc/data:/app/iSpaceDoc/data \
   -v ~/ispacedoc/media:/app/iSpaceDoc/media \
   -v ~/ispacedoc/log:/app/iSpaceDoc/log \
@@ -91,6 +92,8 @@ DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
 ELASTIC_PASSWORD=请修改为ES密码
+# 允许访问的域名/IP（公网部署请改为实际域名，不要用 *）
+ALLOWED_HOSTS=localhost,127.0.0.1
 # 以下为可选配置
 IMAGE_TAG=latest
 APP_PORT=8000
@@ -116,6 +119,7 @@ DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
 ELASTIC_PASSWORD=请修改为ES密码
+ALLOWED_HOSTS=localhost,127.0.0.1
 EOF
 
 docker-compose -f docker-compose.yml up -d --build
@@ -134,7 +138,15 @@ docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup UR
 安装完成后状态写入数据库，**重启/重建容器不会重新开放安装向导**；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
 本地开发未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
 
-### 3.4 服务列表
+### 3.4 HTTPS 与反向代理
+
+生产环境建议在 `.env` 中设置 `ISDOC_HTTPS=true`（或配置 `[site] https = true`），并让反向代理传递
+`X-Forwarded-Proto: https`。启用后会同时开启：HTTPS 强制跳转、HSTS（默认 1 年，可用
+`ISDOC_HSTS_SECONDS` 调整）、Session/CSRF Cookie Secure，以及 Django 代理 SSL 头识别。
+`ISDOC_COOKIE_SECURE=true` 可单独强制 Secure Cookie（例如 TLS 由外层网关终止时）。
+`ALLOWED_HOSTS` 必须包含实际访问域名/IP；默认值仅为 `localhost,127.0.0.1`。
+
+### 3.5 服务列表
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
@@ -146,7 +158,7 @@ docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup UR
 | Celery Worker | — | 异步任务 |
 | Celery Beat | — | 定时任务 |
 
-### 3.5 DEBUG 配置
+### 3.6 DEBUG 配置
 
 完整模式使用 `config-docker.ini`，默认 `debug = False`。不要在生产环境开启调试：
 

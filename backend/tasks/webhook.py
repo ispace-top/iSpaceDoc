@@ -5,7 +5,10 @@
 - 失败重试由 Celery 调度（1min → 5min → 15min），不阻塞 Web 请求。
 """
 import logging
+import threading
+import time
 
+from django.db import close_old_connections
 from celery import shared_task
 from celery.utils.log import get_task_logger
 
@@ -68,9 +71,9 @@ def dispatch_webhook_event(event_value: str, data: dict):
     return count
 
 
-@shared_task(bind=True, max_retries=3)
-def deliver_webhook_event(self, config_id: int, event_value: str, data: dict):
-    """单条 WebHook 投递（每次尝试都会留下投递记录）。"""
+def _deliver_webhook_attempt(config_id: int, event_value: str, data: dict,
+                             attempt: int = 1):
+    """执行一次投递并落库；返回 delivery 对象或字符串状态。"""
     from backend.apps.doc.webhook.engine import (
         WebHookConfig as EngineConfig, WebHookEngine, WebHookEvent, build_payload,
     )
@@ -95,9 +98,7 @@ def deliver_webhook_event(self, config_id: int, event_value: str, data: dict):
     engine = WebHookEngine(
         get_configs=lambda: [], on_delivery=lambda delivery: None, request_timeout=10,
     )
-    attempt = (self.request.retries or 0) + 1
     delivery = engine._deliver_one(engine_cfg, event, payload, attempt=attempt)
-
     WebHookDelivery.objects.create(
         config_id=cfg.pk,
         event=delivery.event,
@@ -109,15 +110,60 @@ def deliver_webhook_event(self, config_id: int, event_value: str, data: dict):
         duration_ms=delivery.duration_ms,
         attempt=delivery.attempt,
     )
+    return delivery
 
+
+@shared_task(bind=True, max_retries=3)
+def deliver_webhook_event(self, config_id: int, event_value: str, data: dict):
+    """单条 WebHook 投递（每次尝试都会留下投递记录）。"""
+    attempt = (self.request.retries or 0) + 1
+    delivery = _deliver_webhook_attempt(config_id, event_value, data, attempt=attempt)
+    if isinstance(delivery, str):
+        return delivery
     if not delivery.success and self.request.retries < self.max_retries:
         delay = RETRY_DELAYS[min(self.request.retries, len(RETRY_DELAYS) - 1)]
         logger.info(
-            "WebHook 投递失败，%ss 后重试 (%s/%s) config=%s url=%s",
-            delay, attempt, self.max_retries + 1, cfg.pk, cfg.url,
+            "WebHook 投递失败，%ss 后重试 (%s/%s) config=%s",
+            delay, attempt, self.max_retries + 1, config_id,
         )
         raise self.retry(countdown=delay)
     return "ok" if delivery.success else "failed"
+
+
+def _dispatch_local(event_value: str, data: dict) -> None:
+    """无 Celery/Redis 时的后台线程降级：不阻塞请求，按同样退避策略重试。"""
+    try:
+        from backend.apps.doc.webhook.engine import WebHookEvent
+        from backend.apps.doc.webhook.models import WebHookConfig
+
+        try:
+            WebHookEvent(event_value)
+        except ValueError:
+            logger.warning("忽略未知 WebHook 事件: %s", event_value)
+            return
+        configs = WebHookConfig.objects.filter(is_enabled=True).select_related("created_by")
+        for cfg in configs:
+            if not _config_can_receive(cfg, event_value, data):
+                continue
+            for attempt in range(1, len(RETRY_DELAYS) + 2):
+                try:
+                    close_old_connections()
+                    delivery = _deliver_webhook_attempt(
+                        cfg.pk, event_value, data, attempt=attempt
+                    )
+                except Exception:
+                    logger.exception("WebHook 本地降级投递异常 config=%s", cfg.pk)
+                    delivery = None
+                if isinstance(delivery, str):
+                    break
+                if delivery is not None and delivery.success:
+                    break
+                if attempt <= len(RETRY_DELAYS):
+                    time.sleep(RETRY_DELAYS[attempt - 1])
+    except Exception:
+        logger.exception("WebHook 本地降级分发失败 event=%s", event_value)
+    finally:
+        close_old_connections()
 
 
 def enqueue_event(event_value: str, data: dict) -> None:
@@ -132,4 +178,11 @@ def enqueue_event(event_value: str, data: dict) -> None:
         # retry=False：broker 不可用时立即失败并记录日志，不阻塞文档保存请求
         dispatch_webhook_event.apply_async(args=[event_value, data], retry=False)
     except Exception:
-        logger.exception("WebHook 事件入队失败 event=%s", event_value)
+        # Celery/Redis 不可用（如轻量单容器模式）：退化为后台线程投递，仍不阻塞请求
+        logger.warning("WebHook 事件入队失败，降级为后台线程投递 event=%s", event_value)
+        try:
+            threading.Thread(
+                target=_dispatch_local, args=(event_value, data), daemon=True,
+            ).start()
+        except Exception:
+            logger.exception("WebHook 后台线程降级失败 event=%s", event_value)

@@ -168,6 +168,27 @@ class DocAuthorizationTests(TestCase):
             self.assertEqual(resp.status_code, 200)
             self.assertIn('private attachment content', resp.json()['text'])
 
+    def test_attachment_preview_via_linked_doc_permission(self):
+        tmpdir = tempfile.mkdtemp(prefix='isdoc_media_test2_')
+        os.makedirs(os.path.join(tmpdir, 'attachment'), exist_ok=True)
+        with open(os.path.join(tmpdir, 'attachment', 'linked.txt'), 'w', encoding='utf-8') as f:
+            f.write('linked attachment content')
+        with override_settings(MEDIA_ROOT=tmpdir):
+            attachment = Attachment.objects.create(
+                file_name='linked.txt', file_size='10B',
+                file_path='attachment/linked.txt', user=self.owner, doc=self.private,
+            )
+            # 无任何权限的 viewer 仍不可访问
+            self.client.force_login(self.viewer)
+            self.assertEqual(
+                self.client.get(f'/api/preview/text/{attachment.id}/').status_code, 404
+            )
+            # granted 拥有该文档 view 权限，可通过文档权限访问附件
+            self.client.force_login(self.granted)
+            resp = self.client.get(f'/api/preview/text/{attachment.id}/')
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn('linked attachment content', resp.json()['text'])
+
     def test_relocate_requires_target_parent_permission(self):
         source = Doc.objects.create(
             name='viewer-source', pre_content='x', content='', create_user=self.viewer,

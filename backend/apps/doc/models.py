@@ -178,6 +178,10 @@ class Attachment(models.Model):
     file_size = models.CharField(max_length=100,verbose_name="文件体积",blank=True,null=True)
     file_path = models.FileField(upload_to='attachment/%Y/%m/',verbose_name='存储路径')
     user = models.ForeignKey(User,on_delete=models.CASCADE,)
+    doc = models.ForeignKey(
+        'app_doc.Doc', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='attachments', verbose_name='所属文档',
+    )
     create_time = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

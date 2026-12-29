@@ -562,6 +562,7 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
                 var f = fi.files[0];
                 var fd = new FormData();
                 fd.append('attachment_upload', f);
+                if (window._inlineDocId) fd.append('doc_id', window._inlineDocId);
                 fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '');
                 fetch('/files/attachments/', {method:'POST', body:fd, headers:{'X-Requested-With':'XMLHttpRequest'}})
                 .then(function(r){ return r.json(); })

@@ -33,7 +33,7 @@ def upload_ice_img(request):
         up_type = request.POST.get('upload_type','')
         up_num = request.POST.get('upload_num','')   
         iceEditor_img = str(request.POST.get('iceEditor-img',''))
-    except:
+    except Exception:
        pass    
     if up_type == "files":
         # 多文件上传功能，需要修改js文件
@@ -150,7 +150,7 @@ def upload_img(request):
         url_img = validate_url(url_img)
         if url_img is False:
             return JsonResponse({"success": 0, "message": _("无效的URL！")})
-    except:
+    except Exception:
         url_img = None
     dir_name = request.POST.get('dirname','')
     base_img = request.POST.get('base',None)
@@ -159,7 +159,7 @@ def upload_img(request):
     if int(group_id) not in [0,-1]:
         try:
             group_id = ImageGroup.objects.get(id=group_id)
-        except:
+        except Exception:
             group_id = None
     else:
         group_id = None

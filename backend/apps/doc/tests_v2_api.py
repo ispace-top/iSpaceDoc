@@ -6,7 +6,7 @@
 import gc
 import json
 
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 
 from backend.apps.doc.models import Doc, DocComment, DocPermission
@@ -241,6 +241,7 @@ class CommentAPITest(_ClientTestBase):
         self.assertTrue(data.get('status'))
 
 
+@override_settings(ENABLE_V2_API=True)
 class v2APITest(_ClientTestBase):
     """v2.0 REST API 端点测试"""
 
@@ -253,15 +254,15 @@ class v2APITest(_ClientTestBase):
         )
 
     def test_v2_doc_list(self):
-        resp = self.client.get('/api/documents/')
+        resp = self.client.get('/api/v2/documents/')
         self.assertIn(resp.status_code, [200, 404])
 
     def test_v2_doc_detail(self):
-        resp = self.client.get(f'/api/documents/{self.doc.id}/')
+        resp = self.client.get(f'/api/v2/documents/{self.doc.id}/')
         self.assertIn(resp.status_code, [200, 404])
 
     def test_v2_doc_tree(self):
-        resp = self.client.get('/api/documents/tree/')
+        resp = self.client.get('/api/v2/documents/tree/')
         self.assertIn(resp.status_code, [200, 404])
 
     def test_v2_notifications(self):

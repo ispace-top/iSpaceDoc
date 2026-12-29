@@ -56,7 +56,7 @@ class DocSearchView(SearchView):
                 date_list = date_range.split('|')
                 start_date = datetime.datetime.strptime(date_list[0], '%Y-%m-%d')
                 end_date = datetime.datetime.strptime(date_list[1], '%Y-%m-%d')
-            except:
+            except Exception:
                 start_date = datetime.datetime.now() - datetime.timedelta(days=1)
                 end_date = datetime.datetime.now()
 

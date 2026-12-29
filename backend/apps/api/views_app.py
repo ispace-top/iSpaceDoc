@@ -413,7 +413,7 @@ class ImageGroupView(APIView):
                 }
                 group_list.append(item)
             return Response({'code': 0, 'data': group_list})
-        except:
+        except Exception:
             return Response({'code': 4, 'data': _('出现错误')})
 
     def post(self, request):
@@ -443,7 +443,7 @@ class ImageGroupView(APIView):
             images = Image.objects.filter(group_id=group_id).update(group_id=None)  # 移动图片到未分组
             group.delete()  # 删除分组
             return Response({'code': 0, 'data': 'ok'})
-        except:
+        except Exception:
             return Response({'code': 4, 'data': _('删除错误')})
 
 
@@ -513,12 +513,18 @@ class AttachmentView(APIView):
         if detected != "application/zip" and detected != "application/octet-stream":
             return Response({'code': 5, 'data': _('文件格式与内容不匹配')})
 
+        from backend.apps.doc.attachment_access import doc_for_upload
+        doc, doc_error = doc_for_upload(request.user, request.data.get('doc_id'))
+        if doc_error:
+            return Response({'code': 2, 'data': doc_error})
+
         attachment.name = attachment_name
         a = Attachment.objects.create(
             file_name=attachment_name,
             file_size=attachment_size,
             file_path=attachment,
-            user=request.user
+            user=request.user,
+            doc=doc,
         )
         return Response({'code': 0, 'data': {'name': attachment_name, 'url': a.file_path.name}})
 

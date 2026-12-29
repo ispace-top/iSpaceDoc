@@ -1,4 +1,6 @@
-"""v2.0 全新数据模型。
+"""v2.0 实验性数据模型（默认未启用，与主站 Doc 模型并行）。
+
+新功能请使用主站 Doc/PermissionService；如需启用 v2 API，请设置 ISDOC_ENABLE_V2_API=true。
 """
 import uuid
 

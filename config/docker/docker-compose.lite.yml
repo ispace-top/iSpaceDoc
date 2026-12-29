@@ -19,7 +19,7 @@ services:
       - 114.114.114.114
     environment:
       - ISDOC_CONFIG=config-lite.ini
-      - ALLOWED_HOSTS=*
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1}
     volumes:
       - ispace_data:/app/iSpaceDoc/data            # SQLite 数据库文件
       - ispace_media:/app/iSpaceDoc/media         # 上传文件

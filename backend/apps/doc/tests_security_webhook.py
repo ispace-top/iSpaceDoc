@@ -104,6 +104,22 @@ class WebhookSecurityTests(TestCase):
         self.assertLess(elapsed, 1.0)
         mocked_delay.assert_called_once()
 
+    def test_enqueue_event_falls_back_to_background_thread_without_broker(self):
+        WebHookConfig.objects.create(
+            name='hook-local', url='http://example.com/hook', events=['doc.created'],
+            created_by=self.alice,
+        )
+        import threading
+        with patch('backend.tasks.webhook.dispatch_webhook_event.apply_async',
+                   side_effect=ConnectionError('no broker')), \
+                patch('backend.tasks.webhook._dispatch_local') as local, \
+                patch('backend.tasks.webhook.threading.Thread') as thread_cls:
+            enqueue_event('doc.created', {'id': self.private_doc.id})
+        local.assert_not_called()
+        thread_cls.assert_called_once()
+        _, kwargs = thread_cls.call_args
+        self.assertTrue(kwargs.get('daemon'))
+
     def test_delivery_failure_does_not_sleep_in_execution_path(self):
         with override_settings(ALLOW_PRIVATE_OUTBOUND=True):
             cfg = EngineConfig(

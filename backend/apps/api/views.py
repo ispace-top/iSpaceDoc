@@ -114,7 +114,7 @@ def manage_token(request):
             token = UserToken.objects.get(user=request.user).token # 查询用户Token
         except ObjectDoesNotExist:
             token = _('你还没有生成过Token！')
-        except:
+        except Exception:
             if settings.DEBUG:
                 logger.exception(_("Token管理页面异常"))
         return render(request,'app_api/manage_token.html',locals())
@@ -130,7 +130,7 @@ def manage_token(request):
                 token=token_str
             )
             return JsonResponse({'status':True,'data':token_str})
-        except:
+        except Exception:
             logger.exception(_("用户Token生成异常"))
             return JsonResponse({'status':False,'data':_('生成出错，请重试！')})
 
@@ -147,7 +147,7 @@ def check_token(request):
             'user_type': 'admin' if user.is_superuser else 'user',  # 用户类型
         }
         return JsonResponse({'status':True,'data':data})
-    except:
+    except Exception:
         return JsonResponse({'status':False})
 
 # 获取文档列表（原文集文档列表，现改为获取用户自己的文档）
@@ -195,7 +195,7 @@ def get_docs(request):
         return JsonResponse({'status': True, 'data': doc_list})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token获取文档列表异常"))
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
@@ -259,7 +259,7 @@ def get_level_docs(request):
         return JsonResponse({'status': True, 'data': doc_list, 'total': doc_cnt})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token获取文档层级异常"))
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
@@ -315,7 +315,7 @@ def get_self_docs(request):
         return JsonResponse({'status': True, 'data': doc_list})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception("token获取文档列表异常")
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
@@ -345,7 +345,7 @@ def get_doc(request):
         return JsonResponse({'status': True, 'data': item})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception("token获取文集异常")
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
@@ -427,7 +427,7 @@ def create_doc(request):
         return JsonResponse({'status': True, 'data': doc.id})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token创建文档异常"))
         return JsonResponse({'status':False,'data':_('系统异常')})
 
@@ -482,7 +482,7 @@ def modify_doc(request):
         return JsonResponse({'status': True, 'data': 'ok'})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': 'token无效'})
-    except:
+    except Exception:
         logger.exception("token修改文档异常")
         return JsonResponse({'status':False,'data':'系统异常'})
     
@@ -520,7 +520,7 @@ def upload_img(request):
         # return HttpResponse(json.dumps(result), content_type="application/json")
     except ObjectDoesNotExist:
         return JsonResponse({'success': 0, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token上传图片异常"))
         return JsonResponse({'success':0,'data':_('上传出错')})
 
@@ -544,7 +544,7 @@ def upload_img_url(request):
             return JsonResponse({'status': False, 'data': _('用户无权限操作')})
     except ObjectDoesNotExist:
         return JsonResponse({'success': 0, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.error(_("token上传url图片异常"))
         return JsonResponse({'success':0,'data':_('上传出错')})
 
@@ -558,7 +558,12 @@ def upload_attachment(request):
         token = UserToken.objects.get(token=token)
         if not (token.user.is_writer and token.user.writer_value[3] == '1'):
             return JsonResponse({'status': False, 'data': _('用户无权限操作')})
-        result = handle_attachment_upload(attachment, token.user, request)
+        from backend.apps.doc.attachment_access import doc_for_upload
+        doc_id = request.POST.get('doc_id') or request.GET.get('doc_id') or ''
+        doc, doc_error = doc_for_upload(token.user, doc_id)
+        if doc_error:
+            return JsonResponse({'status': False, 'data': doc_error}, status=403)
+        result = handle_attachment_upload(attachment, token.user, request, doc=doc)
         return JsonResponse({'status': result['status'], 'data': result['data']})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
@@ -596,6 +601,6 @@ def delete_doc(request):
             return JsonResponse({'status':False,'data':'非法请求'})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': 'token无效'})
-    except:
+    except Exception:
         logger.exception("token修改文档异常")
         return JsonResponse({'status':False,'data':'系统异常'})

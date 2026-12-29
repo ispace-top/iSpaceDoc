@@ -5,7 +5,6 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .engine import EVENT_LABELS, WebHookEvent, WebHookEngine, sign_payload
@@ -44,7 +43,6 @@ def webhook_config_list(request):
 
 
 @login_required
-@csrf_exempt
 @require_http_methods(["POST"])
 def webhook_config_create(request):
     """创建 WebHook 配置。"""
@@ -75,7 +73,6 @@ def webhook_config_create(request):
 
 
 @login_required
-@csrf_exempt
 @require_http_methods(["PUT", "POST"])
 def webhook_config_update(request, config_id: int):
     """更新 WebHook 配置。"""
@@ -104,7 +101,6 @@ def webhook_config_update(request, config_id: int):
 
 
 @login_required
-@csrf_exempt
 @require_http_methods(["DELETE", "POST"])
 def webhook_config_delete(request, config_id: int):
     """删除 WebHook 配置。"""
@@ -114,7 +110,6 @@ def webhook_config_delete(request, config_id: int):
 
 
 @login_required
-@csrf_exempt
 @require_http_methods(["POST"])
 def webhook_config_test(request, config_id: int):
     """测试 WebHook 配置（发送一条测试事件）。"""

@@ -23,7 +23,7 @@ def open_register(function):
     def _inner(request,*args,**kwargs):
         try:
             status = SysSetting.objects.get(name='close_register')
-        except:
+        except Exception:
             # 如果不存在close_register这个属性，那么表示是开放注册的
             return function(request, *args, **kwargs)
         if status.value == 'on':
@@ -49,7 +49,7 @@ def allow_report_file(function):
     def _inner(request,*args,**kwargs):
         try:
             status = SysSetting.objects.get(name='enable_project_report')
-        except:
+        except Exception:
             # 如果不存在enable_project_report这个属性，那么表示是禁止导出的
             raise Http404
         # 启用导出

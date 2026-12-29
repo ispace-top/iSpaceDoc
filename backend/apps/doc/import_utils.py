@@ -73,7 +73,7 @@ class ImportDocxDoc():
             result = self.convert_docx()
             os.remove(self.docx_file_path)
             return {'status':True,'data':result}
-        except:
+        except Exception:
             os.remove(self.docx_file_path)
             return {'status':False,'data':_('读取异常')}
 

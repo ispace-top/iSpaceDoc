@@ -4,7 +4,7 @@
 
 ## 升级步骤
 
-1. 备份数据库与 media。
+1. 备份数据库与 media。**升级后请检查 `.env` / `config.ini` 的 `ALLOWED_HOSTS`（默认仅 localhost）；如使用域名/IP 访问请显式配置，否则会 400。**
 2. 拉取新版本后执行迁移：`python manage.py migrate`（新增权限缓存版本、分片上传归属、文档/分享口令哈希迁移）。
    历史明文访问密码/分享口令会在迁移中自动转为 PBKDF2 哈希。
 3. **重建搜索索引**：Whoosh 使用 `python manage.py rebuild_index --noinput`；Elasticsearch 使用 `python manage.py rebuild_search_index`（会按新 mapping 重建）。
@@ -42,6 +42,20 @@
 - **审计日志**：所有成功的 POST/PUT/PATCH/DELETE 请求会自动写入 AuditLog（用户、IP、方法、路径、状态码），
   视图也可继续通过 `request._audit_log` 写入更详细的信息。
 - **文档/分片上传** 的 `SEARCH_INDEX_ASYNC`：默认同步更新索引（无 Redis 也能工作）；全栈 Compose 使用 Celery 任务。
+- **v2 架构收敛（优化）**：主站 `Doc` 为唯一受支持主线；v2 Django REST API 移到 `/api/v2/` 并**默认关闭**
+  （设置 `ISDOC_ENABLE_V2_API=true` 才启用）；FastAPI 服务在 Compose 中放入 `v2` profile
+  （`docker compose --profile v2 up` 才启动）。IspDocument/IspAttachment 等模型保留用于实验，不再默认暴露。
+- **Attachment 关联文档（优化）**：`Attachment.doc` 与分片上传 `ChunkedUpload.doc` 新增关联；编辑器上传自动带 `doc_id`。
+  附件预览权限 = 上传者本人/超管，或对所属文档有查看权限；历史附件（doc 为空）仍仅上传者/超管可见。
+- **WebHook 轻量模式（优化）**：Celery/Redis 不可用时自动降级为后台线程投递（同样按 1/5/15 分钟重试），
+  不再依赖全栈模式；请求线程始终不做 HTTP 投递。
+- **HTTP 安全配置（优化）**：默认 `ALLOWED_HOSTS=localhost,127.0.0.1`；`ISDOC_HTTPS=true` 一键开启
+  SSL 跳转/HSTS/安全 Cookie/代理 SSL 头；新增安全响应头（X-Content-Type-Options、Referrer-Policy、
+  Permissions-Policy、CSP，可用 `ISDOC_CSP=off` 关闭）；新增同源校验中间件为 CSRF 豁免的 Cookie 会话写请求兜底。
+- **静态资源瘦身（优化）**：删除未引用的 11MB 思源宋体字体、未使用的 highlight.js ES/全语言包与多余主题、
+  重复 clipboard/highlightjs 备份，`frontend/static` 约 91MB → 68MB。
+- **代码质量（优化）**：后端裸 `except:` 全部替换为 `except Exception:`；N+1 关键路径（文档首页可见性查询、
+  文档页标签 join）已优化。
 
 ## 新增环境变量
 
@@ -52,18 +66,27 @@
 | `ISDOC_SEARCH_INDEX_ASYNC` / `[search] index_async` | false | true 时索引更新交给 Celery；未配置 Redis/Celery 时保持同步 |
 | `[search.elasticsearch] use_ik` | false | true 需要 ES 已安装 IK 插件；默认 standard 分词器可直接建索引 |
 | `DATABASE_URL`（FastAPI） | - | 需同时设置 `ISDOC_CONFIG=config-docker.ini`，否则 FastAPI 的 Django ORM 桥接会回退到 SQLite |
+| `ISDOC_ENABLE_V2_API` | false | true 才启用 `/api/v2/` 实验性 REST API；FastAPI Compose 服务需 `--profile v2` |
+| `ALLOWED_HOSTS` / `[site] allowed_hosts` | `localhost,127.0.0.1` | 必须包含实际访问域名/IP；生产不要使用 `*` |
+| `ISDOC_HTTPS` / `[site] https` | false | true 时开启 SSL 跳转、HSTS、Secure Cookie、代理 SSL 头 |
+| `ISDOC_COOKIE_SECURE` | false | 单独强制 Session/CSRF Secure Cookie |
+| `ISDOC_HSTS_SECONDS` / `ISDOC_HSTS_PRELOAD` / `ISDOC_SSL_REDIRECT` | 31536000 / false / true | HSTS 与跳转细项（仅 ISDOC_HTTPS=true 生效） |
+| `ISDOC_CSP` | 内置宽松策略 | 设为 `off` 关闭 CSP；也可填自定义策略 |
 
 ## 建议的安全部署设置
 
-- 使用 HTTPS 反向代理，并在 `config.ini` 中设置 `cookie_secure = true`；建议在代理层开启 HSTS、强制 HTTPS。
-- `ALLOWED_HOSTS` 设置为实际域名，不要使用 `*`。
+- 使用 HTTPS 反向代理，并设置 `ISDOC_HTTPS=true`；建议在代理层也开启 HSTS、强制 HTTPS。
+- `ALLOWED_HOSTS` 设置为实际域名/IP（默认只允许 localhost）；不要使用 `*`。
 - 更新 `SECRET_KEY`（足够长随机串），不要在不同环境复用。
 - 生产使用全栈 Compose（Redis + Celery + PostgreSQL + ES），并限制数据库/Redis/ES 端口仅内网访问。
 - 定期运行 `python manage.py check --deploy` 复核安全配置。
 
-## 已知限制（后续优化）
+## 已知限制（后续可继续优化）
 
-- Attachment 仍未与 Doc 建立关联，跨用户共享文档的附件预览需要后续模型改造。
-- WebHook 在无 Celery/Redis 的轻量模式下不会投递（事件仅记录日志）；如需 WebHook 请使用全栈模式或本地启动 Celery。
-- 前端静态资源尚未构建化（依赖 vendored 库），CSP 与打包体积优化在后续迭代处理。
+- v2 的 `IspDocument/IspAttachment` 等实验模型仍保留，未与主站 `Doc` 做数据合并/迁移；目前以默认禁用 +
+  显式开启方式收敛。确认无使用方后可在后续大版本彻底删除。
+- 前端仍未引入完整的 npm 构建流水线（依赖 vendored 库，本版本仅做未引用资源瘦身）；模板内联脚本较多，
+  CSP 目前为兼容现有实现的宽松策略（含 unsafe-inline），后续应逐步外链/加 nonce 并收紧。
+- 仍有部分 `csrf_exempt` 接口（会话写请求已由同源校验中间件兜底）；建议后续统一改为 Token/CSRF 头并移除豁免。
+- 文档树祖先链等剩余 N+1、全文搜索主链路仍可进一步优化。
 - Python 侧最低版本为 3.10（代码使用 `str | None` 语法），请在部署环境使用 3.10+。

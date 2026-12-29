@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseNotFound
 from django.shortcuts import get_object_or_404
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from backend.apps.doc.models import Doc
@@ -42,7 +41,6 @@ def get_mindmap(request, doc_id: int):
     return JsonResponse({"data": data, "doc_id": doc_id})
 
 
-@csrf_exempt
 @login_required
 @require_http_methods(["PUT", "POST"])
 def save_mindmap(request, doc_id: int):
@@ -102,7 +100,6 @@ def get_drawio(request, doc_id: int):
     return JsonResponse({"data": data, "doc_id": doc_id})
 
 
-@csrf_exempt
 @login_required
 @require_http_methods(["PUT", "POST"])
 def save_drawio(request, doc_id: int):
@@ -162,7 +159,6 @@ def get_excalidraw(request, doc_id: int):
     return JsonResponse({"data": data, "doc_id": doc_id})
 
 
-@csrf_exempt
 @login_required
 @require_http_methods(["PUT", "POST"])
 def save_excalidraw(request, doc_id: int):
@@ -238,7 +234,6 @@ def _get_editable_doc(doc_id: int, user):
 # ================================================================
 
 @login_required
-@csrf_exempt
 @require_http_methods(["POST"])
 def export_drawio(request, doc_id: int):
     """导出 Draw.io 图表为 PNG/SVG（6.2.2）。

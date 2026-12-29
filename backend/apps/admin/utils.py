@@ -39,7 +39,7 @@ def send_email(to_email,vcode_str):
         msg_to = to_email  # 收件人邮箱
         try:
             sitename = SysSetting.objects.get(types="basic",name="site_name").value
-        except:
+        except Exception:
             sitename = "爱思文档"
         subject = "爱思文档 - 重置密码验证码"
         content = "你的验证码为：{}，验证码30分钟内有效！".format(vcode_str)

@@ -32,11 +32,12 @@ def _get_attachment_path(attachment: Attachment) -> str:
 
 
 def _get_attachment(attachment_id, user):
-    """按 ID 获取附件，并校验归属（仅上传者本人或超管可访问）。"""
-    attachment = Attachment.objects.filter(pk=attachment_id).first()
+    """按 ID 获取附件，并校验归属或所关联文档的查看权限。"""
+    from backend.apps.doc.attachment_access import user_can_view_attachment
+    attachment = Attachment.objects.select_related('doc').filter(pk=attachment_id).first()
     if attachment is None:
         return None
-    if user.is_superuser or attachment.user_id == user.id:
+    if user_can_view_attachment(user, attachment):
         return attachment
     return None
 

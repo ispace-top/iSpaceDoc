@@ -74,13 +74,27 @@ if ALLOWED_HOSTS_ENV:
     else:
         ALLOWED_HOSTS = [h.strip() for h in ALLOWED_HOSTS_ENV.split(',') if h.strip()]
 else:
-    ALLOWED_HOSTS = CONFIG.get('site', 'allowed_hosts', fallback='localhost,127.0.0.1').split(',')
+    ALLOWED_HOSTS = [h.strip() for h in CONFIG.get('site', 'allowed_hosts', fallback='localhost,127.0.0.1').split(',') if h.strip()]
 
 # 安装引导令牌：生产/容器环境必须配置，防止首个访问者抢占超级管理员账号
 SETUP_TOKEN = (
     os.environ.get('ISDOC_SETUP_TOKEN')
     or CONFIG.get('site', 'setup_token', fallback='')
 ).strip()
+
+# v2 Django REST API（实验性、独立 IspDocument 模型）默认关闭
+ENABLE_V2_API = (
+    os.environ.get('ISDOC_ENABLE_V2_API', '').strip().lower()
+    in ('1', 'true', 'yes', 'on')
+)
+
+# HTTPS 总开关：置为 true 时启用 SSL 跳转、HSTS、Secure Cookie，并信任反代 X-Forwarded-Proto
+ISDOC_HTTPS = (
+    os.environ.get('ISDOC_HTTPS', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    or CONFIG.getboolean('site', 'https', fallback=False)
+)
+# 单独强制 Secure Cookie（即使未启用 ISDOC_HTTPS）
+ISDOC_COOKIE_SECURE = os.environ.get('ISDOC_COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes', 'on')
 
 # 是否允许 WebHook / URL 图片抓取访问内网地址（默认禁止，防 SSRF）
 ALLOW_PRIVATE_OUTBOUND = (
@@ -112,6 +126,7 @@ LANGUAGE_FORCE = CONFIG.getboolean('locale','force',fallback=False)
 if LANGUAGE_FORCE:
     MIDDLEWARE = [
         'backend.apps.admin.middleware.setup_middleware.SetupCheckMiddleware',
+        'backend.apps.doc.middleware.V2ApiGateMiddleware',
         'django.middleware.security.SecurityMiddleware',
         'django.contrib.sessions.middleware.SessionMiddleware',
         'django.middleware.locale.LocaleMiddleware',
@@ -124,10 +139,13 @@ if LANGUAGE_FORCE:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.doc.middleware.SameOriginGuardMiddleware',
+        'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]
 else:
     MIDDLEWARE = [
         'backend.apps.admin.middleware.setup_middleware.SetupCheckMiddleware',
+        'backend.apps.doc.middleware.V2ApiGateMiddleware',
         'django.middleware.security.SecurityMiddleware',
         'django.contrib.sessions.middleware.SessionMiddleware',
         'django.middleware.locale.LocaleMiddleware',
@@ -139,6 +157,8 @@ else:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.doc.middleware.SameOriginGuardMiddleware',
+        'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]
 
 ROOT_URLCONF = 'backend.core.urls'
@@ -277,7 +297,7 @@ SESSION_COOKIE_AGE = int(CONFIG.get('session','cookie_age',fallback=604800)) # �
 
 SESSION_EXPIRE_AT_BROWSER_CLOSE = CONFIG.getboolean('session','browser_close',fallback=False) # 浏览器关闭即关闭会话
 
-SESSION_COOKIE_SECURE = CONFIG.getboolean('session','cookie_secure',fallback=False) # 安全Cookie状态
+SESSION_COOKIE_SECURE = ISDOC_HTTPS or ISDOC_COOKIE_SECURE or CONFIG.getboolean('session','cookie_secure',fallback=False) # 安全Cookie状态
 
 SESSION_COOKIE_HTTPONLY = CONFIG.getboolean('session','cookie_httponly',fallback=True)
 
@@ -355,11 +375,39 @@ try:
 except ImportError:
     pass
 
-X_FRAME_OPTIONS = CONFIG.get("x_frame","option",fallback='SAMEORIGIN')
+X_FRAME_OPTIONS = os.environ.get('ISDOC_X_FRAME_OPTIONS') or CONFIG.get("x_frame","option",fallback='SAMEORIGIN')
 
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
-CSRF_COOKIE_SECURE = CONFIG.getboolean('session','cookie_secure',fallback=False)
+# 安全响应头 CSP（设 ISDOC_CSP=off 可关闭；默认允许内联脚本/样式以兼容现有模板）
+_CSP_DEFAULT = (
+    "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; "
+    "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+    "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+)
+_csp_env = os.environ.get('ISDOC_CSP')
+if _csp_env is not None:
+    CONTENT_SECURITY_POLICY = '__off__' if _csp_env.strip().lower() == 'off' else _csp_env
+else:
+    CONTENT_SECURITY_POLICY = _CSP_DEFAULT
+
+# HTTPS 部署时的安全响应头（默认关闭以免本地 HTTP 开发环境不可用）
+if ISDOC_HTTPS:
+    SECURE_SSL_REDIRECT = os.environ.get('ISDOC_SSL_REDIRECT', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+    SECURE_HSTS_SECONDS = int(os.environ.get('ISDOC_HSTS_SECONDS', str(365 * 24 * 3600)))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = os.environ.get('ISDOC_HSTS_PRELOAD', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+else:
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = int(os.environ.get('ISDOC_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
 # 单次普通请求体上限（文件上传走 multipart 不受此限制；避免无限大请求打内存）
 try:

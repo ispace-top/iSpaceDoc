@@ -56,6 +56,9 @@ gen_env() {
     read -r -p "Elasticsearch 密码 [自动生成]: " ELASTIC_PASSWORD
     ELASTIC_PASSWORD="${ELASTIC_PASSWORD:-$elastic_password}"
 
+    read -r -p "允许访问的域名（逗号分隔）[localhost,127.0.0.1]: " ALLOWED_HOSTS
+    ALLOWED_HOSTS="${ALLOWED_HOSTS:-localhost,127.0.0.1}"
+
     read -r -p "调试模式 (true/false) [false]: " DEBUG
     DEBUG="${DEBUG:-false}"
 
@@ -80,6 +83,9 @@ API_PORT=${API_PORT}
 
 # Elasticsearch 密码（compose 必填）
 ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+
+# 允许访问的 Host（生产请改为实际域名）
+ALLOWED_HOSTS=${ALLOWED_HOSTS}
 
 # 调试模式
 DEBUG=${DEBUG}

@@ -268,7 +268,7 @@ def doc_home(request):
         try:
             index_project_sort = SysSetting.objects.get(name='index_project_sort')
             sort_str = '-modify_time' if index_project_sort.value == '-1' else 'modify_time'
-        except:
+        except Exception:
             sort_str = 'modify_time'
     else:
         sort_str = '-modify_time'
@@ -282,14 +282,8 @@ def doc_home(request):
     doc_qs = Doc.objects.filter(status=1, is_deleted=False)
 
     if is_auth:
-        # 认证用户：公开文档 + 自己创建的文档 + 有显式 DocPermission 的文档
-        from backend.apps.doc.models import DocPermission
-        perm_doc_ids = DocPermission.objects.filter(
-            target_type='user', target_id=request.user.id
-        ).values_list('doc_id', flat=True)
-        doc_list = doc_qs.filter(
-            Q(is_public=True) | Q(create_user=request.user) | Q(id__in=perm_doc_ids)
-        ).select_related('create_user')
+        # 认证用户：公开文档 + 自己的文档 + 被授权（用户/分组/组织）的文档
+        doc_list = doc_qs.filter(_doc_visible_q(request.user)).select_related('create_user')
     else:
         # 游客：仅公开文档
         doc_list = doc_qs.filter(is_public=True).select_related('create_user')
@@ -429,7 +423,7 @@ def _render_doc_page(request, doc):
         if not doc.name.startswith(str(_('【预览草稿】'))):
             doc.name = _('【预览草稿】') + doc.name
 
-    doc_tags = DocTag.objects.filter(doc=doc)
+    doc_tags = DocTag.objects.filter(doc=doc).select_related('tag')
     doc_tags_str = ','.join([i.tag.name for i in doc_tags])
 
     # 目录树 + 面包屑祖先链
@@ -1116,7 +1110,7 @@ def manage_doc(request):
         page = request.GET.get('page', 1)
         try:
             docs = paginator.page(page)
-        except:
+        except Exception:
             docs = paginator.page(1)
         breadcrumb_items = [{"name": _('我的文档'), 'url': ''}]
         return render(request,'app_doc/manage/document_list.html',locals())
@@ -1301,7 +1295,7 @@ def relocate_document(request):
                     context={'doc_name': doc.name, 'change_type': '移动'},
                 )
             return JsonResponse({'status':True,'data':{'pro_id':pro_id,'doc_id':doc_id}})
-        except:
+        except Exception:
             logger.exception("移动文档时发生异常")
             return JsonResponse({'status':False,'data':_('文档移动未成功')})
     # 包含下级文档一起移动
@@ -1327,7 +1321,7 @@ def relocate_document(request):
                     context={'doc_name': doc.name, 'change_type': '移动'},
                 )
             return JsonResponse({'status': True, 'data':{'pro_id':pro_id,'doc_id':doc_id}})
-        except:
+        except Exception:
             logger.exception("移动包含下级的文档时发生异常")
             return JsonResponse({'status': False, 'data': _('文档移动未成功')})
     else:
@@ -1449,7 +1443,7 @@ def manage_doc_history(request,doc_id):
             history_id = request.POST.get('history_id','')
             DocHistory.objects.filter(id=history_id,doc=doc_id,create_user=request.user).delete()
             return JsonResponse({'status':True,'data':_('删除成功')})
-        except:
+        except Exception:
             logger.exception("文档历史版本操作异常")
             return JsonResponse({'status':False,'data':_('服务器内部错误')})
 
@@ -1553,7 +1547,7 @@ def quick_publish_document(request):
                 doc.name = doc.name[len(draft_prefix):]
             doc.save()
             return JsonResponse({'status':True,'data':_('发布成功')})
-        except:
+        except Exception:
             logger.exception("文档快速发布异常")
             return JsonResponse({'status':False,'data':_('文档发布未成功')})
     else:
@@ -1740,7 +1734,7 @@ def manage_doc_share(request):
                     share = DocShare.objects.get(token=token,doc__create_user=request.user)
                     share.delete()
                     return JsonResponse({'status':True,'data':'ok'})
-                except:
+                except Exception:
                     return JsonResponse({'status':False,'data':_('无指定内容')})
             elif range == "multi":
                 tokens = token.split(",")
@@ -1748,7 +1742,7 @@ def manage_doc_share(request):
                     share = DocShare.objects.filter(token__in=tokens,doc__create_user=request.user)
                     share.delete()
                     return JsonResponse({'status':True,'data':'ok'})
-                except:
+                except Exception:
                     return JsonResponse({'status':False,'data':_('无指定内容')})
             else:
                 return JsonResponse({'status':False,'data':_('操作类型不正确')})
@@ -1952,7 +1946,7 @@ def manage_image(request):
             images.group = g_id
             breadcrumb_items = [{"name": _('图片管理'), 'url': ''}]
             return render(request,'app_doc/manage/image_library.html',locals())
-        except:
+        except Exception:
             logger.exception(_("图片素材管理出错"))
             return render(request,'404.html')
     elif request.method == 'POST':
@@ -2027,7 +2021,7 @@ def manage_image(request):
                 return JsonResponse({'status':False,'data':_('参数值无效')})
         except ObjectDoesNotExist:
             return JsonResponse({'status':False,'data':_('图片不存在')})
-        except:
+        except Exception:
             logger.exception(_("操作图片素材出错"))
             return JsonResponse({'status':False,'data':_('服务器处理异常')})
 
@@ -2102,7 +2096,7 @@ def manage_img_group(request):
                 images = Image.objects.filter(group_id=group_id,user=request.user).update(group_id=None) # 移动图片到未分组
                 group.delete() # 删除分组
                 return JsonResponse({'status':True,'data':_('删除完成')})
-            except:
+            except Exception:
                 logger.exception(_("删除图片分组出错"))
                 return JsonResponse({'status':False,'data':_('删除操作未成功')})
         # 获取分组
@@ -2123,7 +2117,7 @@ def manage_img_group(request):
                     }
                     group_list.append(item)
                 return JsonResponse({'status':True,'data':group_list})
-            except:
+            except Exception:
                 logger.exception(_("获取图片分组出错"))
                 return JsonResponse({'status':False,'data':_('请求处理未成功')})
 
@@ -2243,11 +2237,16 @@ def manage_attachment(request):
                     attachment.seek(0)
 
                 if allow_attachment:
+                    from backend.apps.doc.attachment_access import doc_for_upload
+                    doc, doc_error = doc_for_upload(request.user, request.POST.get('doc_id'))
+                    if doc_error:
+                        return JsonResponse({'status': False, 'data': doc_error}, status=403)
                     a = Attachment.objects.create(
                         file_name = attachment_name,
                         file_size = attachment_size,
                         file_path = attachment,
-                        user = request.user
+                        user = request.user,
+                        doc = doc,
                     )
                     return JsonResponse({'status':True,'data':{'name':attachment_name,'url':a.file_path.name}})
                 else:
@@ -2269,7 +2268,8 @@ def manage_attachment(request):
                     'filename':a.file_name,
                     'filesize':a.file_size,
                     'filepath':a.file_path.name,
-                    'filetime':a.create_time
+                    'filetime':a.create_time,
+                    'doc_id': a.doc_id,
                 }
                 attachment_list.append(item)
             return JsonResponse({'status':True,'data':attachment_list})
@@ -2318,7 +2318,7 @@ def search(request):
             date_list = date_range.split('|')
             start_date = datetime.datetime.strptime(date_list[0], '%Y-%m-%d')
             end_date = datetime.datetime.strptime(date_list[1], '%Y-%m-%d')
-        except:
+        except Exception:
             start_date = datetime.datetime.now() - datetime.timedelta(days=1)
             end_date = datetime.datetime.now()
 
@@ -2439,7 +2439,7 @@ def _build_doc_html_for_export(doc, request):
     """将文档内容构建为独立 HTML 页面，用于 PDF 和 HTML 导出"""
     try:
         site_name = SysSetting.objects.get(types="basic", name="site_name").value
-    except:
+    except Exception:
         site_name = "爱思文档"
 
     content = doc.content or ""
@@ -2625,7 +2625,7 @@ def manage_doc_tag(request):
                 tag = Tag.objects.get(id=tag_id, create_user=request.user)  # 查询分组
                 tag.delete()  # 删除标签
                 return JsonResponse({'status': True, 'data': _('删除完成')})
-            except:
+            except Exception:
                 logger.exception(_("删除标签出错"))
                 return JsonResponse({'status': False, 'data': _('删除操作未成功')})
         # 获取标签
@@ -2633,7 +2633,7 @@ def manage_doc_tag(request):
             try:
                 tag_list = []
                 return JsonResponse({'status': True, 'data': tag_list})
-            except:
+            except Exception:
                 logger.exception(_("获取文档标签出错"))
                 return JsonResponse({'status': False, 'data': _('请求处理未成功')})
 
@@ -2894,7 +2894,7 @@ def manage_favorites(request):
                     try:
                         MyCollect.objects.filter(id__in=collects, create_user=request.user).delete()
                         return JsonResponse({'status': True, 'data': _('删除完成')})
-                    except:
+                    except Exception:
                         return JsonResponse({'status': False, 'data': _('操作未被授权')})
                 else:
                     return JsonResponse({'status': False, 'data': _('操作类型不正确')})
@@ -2913,7 +2913,7 @@ def get_version(request):
             'status':True,
             'data':version
         }
-    except:
+    except Exception:
         data = {
             'status':False,
             'data':_('异常')

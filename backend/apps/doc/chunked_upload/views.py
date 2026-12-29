@@ -81,6 +81,11 @@ def chunked_upload_init(request):
     chunk_size = _parse_int(request.POST.get("chunk_size", str(1024 * 1024 * 5)))
     content_type = request.POST.get("content_type", "")
 
+    from backend.apps.doc.attachment_access import doc_for_upload
+    doc, doc_error = doc_for_upload(request.user, request.POST.get("doc_id"))
+    if doc_error:
+        return JsonResponse({"error": doc_error}, status=403)
+
     if not filename or file_size <= 0:
         return HttpResponseBadRequest("缺少 filename 或 file_size 参数")
 
@@ -106,6 +111,7 @@ def chunked_upload_init(request):
         total_chunks=total_chunks,
         content_type=content_type[:128],
         user=request.user,
+        doc=doc,
     )
     os.makedirs(_get_chunk_dir(upload.upload_id), exist_ok=True)
 
@@ -225,6 +231,20 @@ def chunked_upload_complete(request, upload_id: str):
         upload.status = "completed"
         upload.storage_key = storage_key
         upload.save(update_fields=["status", "storage_key", "updated_at"])
+
+        # 本地存储时创建 Attachment 记录，便于附件管理及按文档权限预览
+        if getattr(storage, "name", "") == "local":
+            from backend.apps.doc.models import Attachment
+            from backend.apps.doc.util_upload_file import fileSizeFormat
+            attachment = Attachment.objects.create(
+                file_name=upload.filename,
+                file_size=fileSizeFormat(actual_size),
+                file_path=storage_key,
+                user=request.user,
+                doc=upload.doc,
+            )
+            upload.attachment_id = attachment.pk
+            upload.save(update_fields=["attachment_id"])
     except Exception:
         logger.exception("分片上传完成阶段失败")
         return JsonResponse({"error": "文件组装失败"}, status=500)
@@ -237,6 +257,8 @@ def chunked_upload_complete(request, upload_id: str):
         "storage_key": storage_key,
         "file_size": upload.file_size,
         "filename": upload.filename,
+        "attachment_id": upload.attachment_id,
+        "doc_id": upload.doc_id,
     })
 
 

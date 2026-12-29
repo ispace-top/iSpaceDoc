@@ -137,7 +137,7 @@ def libreoffice_wmf_conversion(image, post_process=None):
                 content_type="image/png",
                 open=open_image,
             ))
-        except:
+        except Exception:
             return image
         finally:
             if os.path.exists(input_path):

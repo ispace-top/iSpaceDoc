@@ -371,7 +371,7 @@ def send_email_test(request):
     msg_to = send_emailer  # 收件人邮箱
     try:
         sitename = SysSetting.objects.get(types="basic", name="site_name").value
-    except:
+    except Exception:
         sitename = "爱思文档"
     subject = "{sitename} - 邮箱配置测试".format(sitename=sitename)
     content = "此邮件由管理员配置【{sitename}】邮箱信息时发出！".format(sitename=sitename)
@@ -629,7 +629,7 @@ class AdminUserDetail(APIView):
             try:
                 User.objects.filter(id=id).update(**update_fields)
                 return Response({'code': 0, 'data': _('修改成功')})
-            except:
+            except Exception:
                 logger.exception("修改用户资料异常")
                 return Response({'code': 4, 'data': _('数据修改操作异常')})
 
@@ -793,8 +793,7 @@ class AdminDocHistoryDetail(APIView):
             id = request.data.get('id','')
             his = DocHistory.objects.filter(id=id).delete()
             return Response({'code':0})
-        except:
-
+        except Exception:
             return Response({'code':5,'data':_("系统异常")})
 
 
@@ -1051,7 +1050,7 @@ class AdminRegisterCodeApi(APIView):
             return Response({'code': 0, 'data': _('删除成功')})
         except ObjectDoesNotExist:
             return Response({'code': 1, 'data': _('注册码不存在')})
-        except:
+        except Exception:
             return Response({'code': 4, 'data': _('服务器处理异常')})
 
 
@@ -1354,7 +1353,7 @@ def admin_site_config(request):
                 defaults={'value': d['value'], 'types': d['type']}
             )
         return JsonResponse({'code':0})
-    except:
+    except Exception:
         logger.exception("更新站点设置出错")
         return JsonResponse({'code':2,'data':'更新出错'})
 
