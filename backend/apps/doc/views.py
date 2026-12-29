@@ -2675,7 +2675,13 @@ def tag_docs(request, tag_id):
             })
 
         tag_links_list = []
-        for doc in visible_docs:
+        # 仅查询在本图谱中出现（至少有一个标签）的文档，避免遍历全站文档
+        graph_doc_ids = list(doc_tags_map.keys())
+        graph_docs = (
+            Doc.objects.filter(pk__in=graph_doc_ids)
+            .only('id', 'name', 'top_doc') if graph_doc_ids else []
+        )
+        for doc in graph_docs:
             tags = doc_tags_map.get(doc.id, [])
             for source_tag in tags:
                 for target_tag in tags:

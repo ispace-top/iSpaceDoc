@@ -220,39 +220,3 @@ class StorageBackendTest(TestCase):
         router = StorageRouter()
         backend = router.resolve('image/png', 1024)
         self.assertIsNotNone(backend)
-
-
-# ================================================================
-# JWT Auth Backend (FastAPI)
-# ================================================================
-
-class JWTAuthTest(TestCase):
-    """JWT 认证体系测试"""
-
-    def setUp(self):
-        self.user = User.objects.create_user('jwtuser', password='pass')
-
-    def test_create_access_token(self):
-        from backend.fastapi_app.auth import create_access_token, decode_token
-        token = create_access_token(user_id=self.user.id, username='jwtuser')
-        payload = decode_token(token)
-        self.assertEqual(payload['sub'], str(self.user.id))
-        self.assertEqual(payload['type'], 'access')
-
-    def test_create_refresh_token(self):
-        from backend.fastapi_app.auth import create_refresh_token, decode_token
-        token = create_refresh_token(user_id=self.user.id)
-        payload = decode_token(token)
-        self.assertEqual(payload['sub'], str(self.user.id))
-        self.assertEqual(payload['type'], 'refresh')
-
-    def test_decode_invalid_token(self):
-        from backend.fastapi_app.auth import decode_token
-        result = decode_token('invalid.token.here')
-        self.assertIsNone(result)
-
-    def test_password_hashing(self):
-        from backend.fastapi_app.auth import hash_password, verify_password
-        hashed = hash_password('short')
-        self.assertTrue(verify_password('short', hashed))
-        self.assertFalse(verify_password('wrong', hashed))

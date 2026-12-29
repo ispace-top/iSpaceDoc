@@ -97,7 +97,6 @@ ALLOWED_HOSTS=localhost,127.0.0.1
 # 以下为可选配置
 IMAGE_TAG=latest
 APP_PORT=8000
-API_PORT=8001
 EOF
 
 # 也可以交互式生成 .env：会在 config/docker/.env 中自动生成 DB/SECRET/ELASTIC 密码
@@ -151,7 +150,6 @@ docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup UR
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | App (uWSGI) | `8000` | Django 主应用 |
-| FastAPI (Uvicorn) | `8001` | 异步 API |
 | PostgreSQL 16 | `5432` | 数据库 |
 | Redis 7 | `6379` | 缓存 / 消息队列 |
 | Elasticsearch 8 | `9200` | 全文搜索 |
@@ -252,7 +250,7 @@ cd config/docker
 docker pull wapedkj/ispace-doc:latest
 
 # 滚动重启（不触碰 db/redis/es）
-docker-compose -f docker-compose.deploy.yml up -d --no-deps --force-recreate app fastapi celery-worker celery-beat
+docker-compose -f docker-compose.deploy.yml up -d --no-deps --force-recreate app celery-worker celery-beat
 
 # 如有数据库迁移
 docker exec docker_app_1 python manage.py migrate

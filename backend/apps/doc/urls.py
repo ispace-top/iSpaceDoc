@@ -151,7 +151,6 @@ urlpatterns = [
     path('api/storage/upload-progress/<str:upload_id>/', storage_views.upload_progress_stream, name='storage_upload_progress'),
     path('api/storage/process-image/', storage_views.process_image_url, name='storage_process_image'),
     #################v2.0 REST API（必须在具体路由之后）
-    path('api/v2/', include('backend.apps.doc.api_v2.router')),  # v2.0 实验性 REST API（默认禁用，见 V2ApiGateMiddleware）
     #################向后兼容重定向（旧版 /docs/ → 新版 /pages/）
     re_path(r'^docs/(?P<pro_id>\d+)/(?P<doc_id>\d+)/comments/$', RedirectView.as_view(pattern_name='doc_comments', permanent=True)),
     re_path(r'^docs/(?P<doc_id>\d+)/comments/$', RedirectView.as_view(pattern_name='doc_comments_v2', permanent=True)),

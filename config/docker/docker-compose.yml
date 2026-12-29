@@ -91,43 +91,6 @@ services:
       - "${APP_PORT:-8000}:8000"
 
   # ============================================================
-  # FastAPI 独立服务 (Uvicorn)
-  # ============================================================
-  fastapi:
-    profiles: ["v2"]  # 实验性服务：默认不随 docker compose up 启动
-    build:
-      context: ../..
-      dockerfile: config/docker/Dockerfile
-    restart: always
-    dns:
-      - 223.5.5.5
-      - 114.114.114.114
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      - ISDOC_CONFIG=config-docker.ini
-      - DB_NAME=${DB_NAME:-ispace}
-      - DB_USER=${DB_USER:-ispace}
-      - DB_PASSWORD=${DB_PASSWORD:?请设置 DB_PASSWORD 环境变量}
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1}
-      - DATABASE_URL=postgresql+asyncpg://${DB_USER:-ispace}:${DB_PASSWORD}@db:5432/${DB_NAME:-ispace}
-      - REDIS_URL=redis://redis:6379/0
-      - ES_HOSTS=http://elasticsearch:9200
-      - ES_USERNAME=elastic
-      - ES_PASSWORD=${ELASTIC_PASSWORD:-}
-      - SECRET_KEY=${SECRET_KEY:?请设置 SECRET_KEY 环境变量}
-      - DEBUG=${DEBUG:-false}
-    volumes:
-      - media:/app/iSpaceDoc/media
-    ports:
-      - "${API_PORT:-8001}:8000"
-    command: >
-      uvicorn backend.fastapi_app.main:app --host 0.0.0.0 --port 8000
-
-  # ============================================================
   # Celery Worker
   # ============================================================
   celery-worker:

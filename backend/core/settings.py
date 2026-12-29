@@ -65,6 +65,9 @@ def _resolve_debug():
 
 DEBUG = _resolve_debug()
 
+# 运行 Django 测试时不启用安装向导重定向（避免依赖本地安装标记文件）
+TESTING = ('test' in sys.argv) or ('pytest' in sys.argv[0].lower())
+
 VERSIONS = os.environ.get('ISDOC_VERSION', '1.0.1')
 
 ALLOWED_HOSTS_ENV = os.environ.get('ALLOWED_HOSTS')
@@ -81,12 +84,6 @@ SETUP_TOKEN = (
     os.environ.get('ISDOC_SETUP_TOKEN')
     or CONFIG.get('site', 'setup_token', fallback='')
 ).strip()
-
-# v2 Django REST API（实验性、独立 IspDocument 模型）默认关闭
-ENABLE_V2_API = (
-    os.environ.get('ISDOC_ENABLE_V2_API', '').strip().lower()
-    in ('1', 'true', 'yes', 'on')
-)
 
 # HTTPS 总开关：置为 true 时启用 SSL 跳转、HSTS、Secure Cookie，并信任反代 X-Forwarded-Proto
 ISDOC_HTTPS = (
@@ -126,7 +123,6 @@ LANGUAGE_FORCE = CONFIG.getboolean('locale','force',fallback=False)
 if LANGUAGE_FORCE:
     MIDDLEWARE = [
         'backend.apps.admin.middleware.setup_middleware.SetupCheckMiddleware',
-        'backend.apps.doc.middleware.V2ApiGateMiddleware',
         'django.middleware.security.SecurityMiddleware',
         'django.contrib.sessions.middleware.SessionMiddleware',
         'django.middleware.locale.LocaleMiddleware',
@@ -145,7 +141,6 @@ if LANGUAGE_FORCE:
 else:
     MIDDLEWARE = [
         'backend.apps.admin.middleware.setup_middleware.SetupCheckMiddleware',
-        'backend.apps.doc.middleware.V2ApiGateMiddleware',
         'django.middleware.security.SecurityMiddleware',
         'django.contrib.sessions.middleware.SessionMiddleware',
         'django.middleware.locale.LocaleMiddleware',
@@ -311,10 +306,18 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, 'frontend', 'static'), ]
 # Whitenoise — 静态文件服务（Docker uWSGI 生产环境；本地 runserver 由 Django 自带处理）
 MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
-# 生产环境启用 GZip / Brotli 压缩（不重命名文件，兼容硬编码路径）
+# 生产环境启用 GZip/Brotli 预压缩静态资源（Django 5.x 需通过 STORAGES 配置）
+# 说明：未启用 Manifest 哈希存储，因为 vendored MathJax/Vditor 源码缺少 source map，
+# 强制 manifest 会让 collectstatic 失败；缓存刷新继续依赖 ?version= 版本参数。
 if not DEBUG:
-    STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
     WHITENOISE_MAX_AGE = 604800  # 静态文件缓存 7 天（?version= 参数保证部署时刷新）
+    if not TESTING:
+        STORAGES = {
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {
+                "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+            },
+        }
 
 # 媒体文件
 MEDIA_URL = '/media/'
@@ -383,10 +386,10 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # 安全响应头 CSP（设 ISDOC_CSP=off 可关闭；默认允许内联脚本/样式以兼容现有模板）
 _CSP_DEFAULT = (
-    "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; "
+    "default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; "
     "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
-    "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; "
-    "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+    "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: http: https:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 )
 _csp_env = os.environ.get('ISDOC_CSP')
 if _csp_env is not None:

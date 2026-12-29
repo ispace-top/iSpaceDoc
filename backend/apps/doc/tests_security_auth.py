@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from backend.apps.doc.auth.base import AuthResult, OAuthUserInfo
-from backend.apps.doc.models_v2 import IspOAuthBinding
+from backend.apps.doc.models import IspOAuthBinding
 
 
 def _result(provider='oidc', uid='sub-1', username='admin',

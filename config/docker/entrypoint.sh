@@ -52,7 +52,7 @@ if [ -z "${ISDOC_SETUP_TOKEN:-}" ]; then
 fi
 
 # 仅主应用（uwsgi）执行数据库迁移，避免多个容器并发迁移竞争；
-# 其他服务（fastapi/celery）应等待 app 完成迁移。可显式设置 RUN_MIGRATIONS=1 强制迁移。
+# 其他服务（celery）应等待 app 完成迁移。可显式设置 RUN_MIGRATIONS=1 强制迁移。
 SHOULD_MIGRATE=false
 case "${1:-}" in
     uwsgi) SHOULD_MIGRATE=true ;;

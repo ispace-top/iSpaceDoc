@@ -38,23 +38,11 @@ webdriver_manager>=4.0
 qiniu>=7.14
 mysqlclient
 
-# ---- v2.0 新增依赖 ----
-# FastAPI + 异步
-fastapi==0.115.*
-uvicorn[standard]==0.34.*
-python-multipart==0.0.20
-# 数据库
-sqlalchemy[asyncio]==2.0.*
-asyncpg==0.30.*
-aiosqlite==0.20.*
-psycopg2-binary==2.9.*
-# Redis
+# ---- 异步任务 / 缓存 / 存储 / 搜索 ----
+# Redis（缓存/Celery broker）
 redis[hiredis]==5.2.*
-# JWT + 密码
-python-jose[cryptography]>=3.4.0
-passlib[bcrypt]==1.7.*
-# 配置
-pydantic-settings==2.7.*
+# 数据库驱动（Django PostgreSQL）
+psycopg2-binary==2.9.*
 # 存储后端
 boto3==1.37.*
 oss2==2.19.*

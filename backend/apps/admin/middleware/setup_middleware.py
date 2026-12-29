@@ -6,6 +6,7 @@
 则重定向到安装引导页面。
 """
 
+from django.conf import settings
 from django.shortcuts import redirect
 
 from backend.apps.admin.install_state import is_installed
@@ -18,6 +19,8 @@ class SetupCheckMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if getattr(settings, 'TESTING', False):
+            return self.get_response(request)
         path = request.path_info
 
         # 安装相关路径和白名单

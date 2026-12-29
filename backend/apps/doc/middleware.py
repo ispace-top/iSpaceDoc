@@ -3,35 +3,18 @@ from django.conf import settings
 from django.http import JsonResponse
 
 
-class V2ApiGateMiddleware:
-    """v2 Django REST API 默认关闭（实验性），需通过 ENABLE_V2_API / ISDOC_ENABLE_V2_API 开启。
-
-    主站唯一受支持的数据模型是 Doc；IspDocument/FastAPI 属实验性并行实现。
-    """
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        if request.path_info.startswith('/api/v2/') and not getattr(settings, 'ENABLE_V2_API', False):
-            return JsonResponse(
-                {'error': 'v2 API 已禁用（实验性接口）；如需启用请设置 ISDOC_ENABLE_V2_API=true'},
-                status=404,
-            )
-        return self.get_response(request)
-
-
 DEFAULT_CSP = (
     "default-src 'self'; "
-    "img-src 'self' data: blob: https:; "
-    "media-src 'self' blob:; "
+    "img-src 'self' data: blob: http: https:; "
+    "media-src 'self' blob: http: https:; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
     "font-src 'self' data:; "
     "connect-src 'self'; "
-    "frame-src 'self' blob:; "
+    "frame-src 'self' blob: http: https:; "
     "object-src 'none'; "
     "base-uri 'self'; "
+    "form-action 'self'; "
     "frame-ancestors 'self'"
 )
 

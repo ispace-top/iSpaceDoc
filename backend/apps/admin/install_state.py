@@ -32,7 +32,7 @@ def is_installed() -> bool:
         else:
             from backend.apps.admin.models import SysConfig
             installed = SysConfig.objects.filter(key=INSTALL_KEY).exists()
-        if installed:
+        if installed and not getattr(settings, "TESTING", False):
             # 数据库已确认安装：顺便恢复兼容标记文件，后续请求不再查库
             try:
                 with open(marker_path(), "w", encoding="utf-8") as f:

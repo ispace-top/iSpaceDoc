@@ -6,13 +6,10 @@
 import gc
 import json
 
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, Client
 from django.contrib.auth.models import User
 
 from backend.apps.doc.models import Doc, DocComment, DocPermission
-from backend.apps.doc.models_v2 import (
-    IspDocument, IspDocPermission, IspComment, IspNotification,
-)
 from backend.apps.admin.models import UserOptions
 
 
@@ -239,39 +236,6 @@ class CommentAPITest(_ClientTestBase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertTrue(data.get('status'))
-
-
-@override_settings(ENABLE_V2_API=True)
-class v2APITest(_ClientTestBase):
-    """v2.0 REST API 端点测试"""
-
-    def setUp(self):
-        super().setUp()
-        self.user = self._create_user('v2_user')
-        self.client.login(username='v2_user', password='testpass')
-        self.doc = IspDocument.objects.create(
-            title='V2 Doc', content='V2 content', created_by=self.user,
-        )
-
-    def test_v2_doc_list(self):
-        resp = self.client.get('/api/v2/documents/')
-        self.assertIn(resp.status_code, [200, 404])
-
-    def test_v2_doc_detail(self):
-        resp = self.client.get(f'/api/v2/documents/{self.doc.id}/')
-        self.assertIn(resp.status_code, [200, 404])
-
-    def test_v2_doc_tree(self):
-        resp = self.client.get('/api/v2/documents/tree/')
-        self.assertIn(resp.status_code, [200, 404])
-
-    def test_v2_notifications(self):
-        resp = self.client.get('/api/notifications/')
-        self.assertIn(resp.status_code, [200, 401, 404])
-
-    def test_v2_search_suggest_api(self):
-        resp = self.client.get('/api/search/suggest/', {'prefix': 'test'})
-        self.assertIn(resp.status_code, [200, 404])
 
 
 class AuthAPITest(_ClientTestBase):

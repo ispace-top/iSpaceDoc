@@ -6,7 +6,6 @@ from django.contrib.auth import authenticate,login,logout # 认证相关方法
 from django.contrib.auth.models import User # Django默认用户模型
 from django.contrib.auth.decorators import login_required # 登录需求装饰器
 from django.views.decorators.http import require_http_methods,require_GET,require_POST # 视图请求方法装饰器
-from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator,PageNotAnInteger,EmptyPage,InvalidPage # 后端分页
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
@@ -2928,7 +2927,6 @@ def admin_storage(request):
 
 
 # 基础设施配置读写 API
-@csrf_exempt
 @login_required
 @superuser_only
 def api_admin_infra_config(request):
@@ -3355,7 +3353,6 @@ def api_admin_auth_configs(request):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_auth_test(request, provider):
     """POST /admin/api/auth/test/<provider>/ — 测试认证后端连接是否可用。"""
     if provider not in _AUTH_PROVIDERS:
@@ -3412,7 +3409,7 @@ def api_admin_auth_test(request, provider):
 @superuser_only
 def api_admin_auth_bindings(request):
     """GET /admin/api/auth/bindings/ — 查询 OAuth 绑定记录（分页）。"""
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
     q_provider = request.GET.get('provider', '').strip()
     q_user = request.GET.get('user', '').strip()
     page = max(int(request.GET.get('page', 1)), 1)
@@ -3449,10 +3446,9 @@ def api_admin_auth_bindings(request):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_auth_unbind(request, bid):
     """DELETE /admin/api/auth/bindings/<id>/ — 解除 OAuth 绑定。"""
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
     if request.method != 'DELETE':
         return JsonResponse({'status': False, 'message': '仅支持 DELETE'}, status=405)
     try:
@@ -3613,7 +3609,6 @@ def _get_stub_channel_summary(channel_id):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_notification_channel_action(request, channel_id):
     """PUT /admin/api/notification/channels/<id>/ — 更新通道启用状态。
     POST /admin/api/notification/channels/<id>/test/ — 测试通道连接。

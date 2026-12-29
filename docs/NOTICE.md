@@ -24,17 +24,8 @@
 | selenium | 4.x | Apache-2.0 | Software Freedom Conservancy |
 | qiniu | 7.x | MIT | Qiniu Cloud |
 | mysqlclient | 2.x | GPL-2.0 | MySQL AB |
-| fastapi | 0.x | MIT | Sebastián Ramírez |
-| uvicorn | 0.x | BSD | Encode OSS Ltd |
-| python-multipart | 0.x | Apache-2.0 | Marcelo Trylesinski |
-| sqlalchemy | 2.x | MIT | SQLAlchemy Authors |
-| asyncpg | 0.x | Apache-2.0 | MagicStack Inc |
-| aiosqlite | 0.x | MIT | aiosqlite Contributors |
 | psycopg2-binary | 2.x | LGPL-3.0 | Federico Di Gregorio |
 | redis | 5.x | MIT | Redis Inc |
-| python-jose | 3.x | MIT | Michael Davis |
-| passlib | 1.x | BSD | Eli Collins |
-| pydantic-settings | 2.x | MIT | Samuel Colvin |
 | boto3 | 1.x | Apache-2.0 | Amazon Web Services |
 | oss2 | 2.x | Apache-2.0 | Alibaba Cloud |
 | elasticsearch-py | 8.x | Apache-2.0 | Elasticsearch B.V. |

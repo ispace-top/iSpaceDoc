@@ -42,7 +42,7 @@ def _provider_enabled(provider: str) -> bool:
 
 def _find_binding(provider: str, provider_uid: str):
     """按 provider + provider_uid 精确查找第三方绑定。"""
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
 
     if not provider_uid:
         return None
@@ -146,7 +146,7 @@ def _save_oauth_bind(user: User, user_info):
         profile.dingtalk_userid = provider_uid
         update_fields.append('dingtalk_userid')
 
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
 
     existing = (
         IspOAuthBinding.objects.filter(provider=provider, provider_user_id=provider_uid)
