@@ -45,7 +45,7 @@ def find_doc_parent_sibling(doc_id):
         if doc.parent_doc == 0:
             next_doc = None
         else:
-            next_doc = find_doc_parent_sibling(doc.parent_doc, sort)
+            next_doc = find_doc_parent_sibling(doc.parent_doc)
     return next_doc
 
 
@@ -82,14 +82,13 @@ def find_doc_sibling_sub(doc_id, sort):
 
 
 def validate_url(url):
+    """校验外部 URL：仅 http/https，且默认禁止解析到内网/环回/链路本地地址。"""
     try:
         validate = URLValidator()
         validate(url)
-        parsed_url = urlparse(url)
-        if parsed_url.hostname in ['localhost', '127.0.0.1']:
-            return False
-        return url
-    except:
+        from backend.apps.doc.outbound import validate_outbound_url
+        return validate_outbound_url(url)
+    except Exception:
         return False
 
 

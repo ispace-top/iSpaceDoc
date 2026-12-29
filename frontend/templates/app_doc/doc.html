@@ -656,11 +656,11 @@
                 <div class="ispace-form-group">
                     <label class="ispace-form-label">分享链接</label>
                     <div style="display:flex;gap:8px;">
-                        <input type="text" id="share-url" class="ispace-form-input" readonly value="{{ request.scheme }}://{{ request.META.HTTP_HOST }}{% url 'share_doc' %}{{ doc_share.token }}/" style="flex:1;">
+                        <input type="text" id="share-url" class="ispace-form-input" readonly value="{{ request.scheme }}://{{ request.META.HTTP_HOST }}{% url 'share_doc' %}?token={{ doc_share.token }}" style="flex:1;">
                         <button class="ispace-btn ispace-btn-primary ispace-btn-sm" onclick="copyShareUrl()">复制</button>
                     </div>
                 </div>
-                {% if doc_share.is_password %}
+                {% if doc_share.share_value %}
                 <p style="font-size:var(--ispace-font-xs);color:var(--ispace-color-warning-text);">此分享已设置密码保护</p>
                 {% endif %}
                 <button class="ispace-btn ispace-btn-danger ispace-btn-sm ispace-mt-3" onclick="cancelShare()">撤销分享</button>

@@ -122,8 +122,7 @@ class DocView(APIView):
                 resp = {'code':0,'data':serializer.data}
                 return Response(resp)
             elif doc_format == 'html':
-                logger.info(_("返回HTML"))
-                return render(request,'app_api/single_doc_detail.html',locals())
+                return Response({'code': 5, 'data': _('暂不支持 html 格式，请使用 json')})
         # 不存在文档ID，返回用户自己的文档列表
         else:
             if request.auth:

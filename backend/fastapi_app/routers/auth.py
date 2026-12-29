@@ -29,16 +29,14 @@ class RefreshRequest(BaseModel):
 
 def _django_authenticate(username: str, password: str):
     """桥接 Django 认证系统。"""
-    import os
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.core.settings")
-    import django
-    django.setup()
+    from ..dependencies import _setup_django
+    _setup_django()
     from django.contrib.auth import authenticate
     return authenticate(username=username, password=password)
 
 
 @router.post("/login/", response_model=TokenResponse)
-async def login(body: LoginRequest):
+def login(body: LoginRequest):
     """用户名密码登录，返回 JWT Token 对。"""
     user = _django_authenticate(body.username, body.password)
     if not user:
@@ -57,7 +55,7 @@ async def login(body: LoginRequest):
 
 
 @router.post("/refresh/", response_model=TokenResponse)
-async def refresh(body: RefreshRequest):
+def refresh(body: RefreshRequest):
     """使用 Refresh Token 获取新的 Token 对。"""
     new_access = refresh_access_token(body.refresh_token)
     if not new_access:
@@ -75,5 +73,6 @@ async def refresh(body: RefreshRequest):
 
 @router.post("/logout/")
 async def logout(user: CurrentUser = Depends(get_current_user)):
-    """登出，Token 黑名单在 get_current_user 依赖中处理。"""
+    """登出：把当前 access token 写入Redis黑名单。"""
+    await blacklist_token(user.token)
     return {"message": "已登出"}

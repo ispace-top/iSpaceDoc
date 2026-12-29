@@ -26,7 +26,7 @@ class PermissionServiceTest(TestCase):
         self.user = User.objects.create_user('tester', password='pass')
         self.other = User.objects.create_user('other', password='pass')
         self.superuser = User.objects.create_superuser('admin', 'admin@test.com', password='pass')
-        self.doc = Doc.objects.create(name='test-doc', create_user=self.user)
+        self.doc = Doc.objects.create(name='test-doc', create_user=self.superuser)
 
     def test_no_user_returns_none(self):
         self.assertIsNone(PermissionService.get_effective_permission(None, self.doc))
@@ -108,7 +108,7 @@ class PermissionServiceTest(TestCase):
         self.assertNotEqual(old_version, new_version)
 
     def test_batch_get_permissions(self):
-        doc2 = Doc.objects.create(name='doc2', create_user=self.user)
+        doc2 = Doc.objects.create(name='doc2', create_user=self.user, is_public=True)
         DocPermission.objects.create(
             doc=self.doc, target_type='user', target_id=self.user.id,
             permission='edit', granted_by=self.superuser

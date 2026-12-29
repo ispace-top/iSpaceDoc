@@ -30,6 +30,50 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 
+_ISP_PERM_RANK = {"view": 0, "edit": 1, "admin": 2}
+
+
+def _isp_get_permission(user, doc):
+    """计算 v2 IspDocument 上的有效权限。
+
+    公开且已发布的文档默认 view；创建者/超管 admin；其余按
+    IspDocPermission(target_type=user) 授予的权限取最大。
+    注：当前 IspDocPermission.target_id 为 IntegerField，与 IspGroup/IspOrgNode
+    的 UUID 主键不兼容，分组/组织授权暂无法生效，因此这里不提供假授权。
+    """
+    if not user or not user.is_authenticated:
+        return None
+    if user.is_superuser or doc.created_by_id == user.id:
+        return "admin"
+    best = 0 if (doc.is_public and doc.status == 1) else -1
+    for perm in IspDocPermission.objects.filter(
+        document=doc, target_type="user", target_id=user.id
+    ).values_list("permission", flat=True):
+        best = max(best, _ISP_PERM_RANK.get(perm, -1))
+    for key, rank in _ISP_PERM_RANK.items():
+        if rank == best:
+            return key
+    return None
+
+
+def _isp_can(user, doc, level="view") -> bool:
+    perm = _isp_get_permission(user, doc)
+    return perm is not None and _ISP_PERM_RANK[perm] >= _ISP_PERM_RANK[level]
+
+
+def _visible_isp_docs(user):
+    """当前用户在 v2 模型中可见的文档（公开已发布/自己的/被直接授权的）。"""
+    qs = IspDocument.objects.filter(is_deleted=False)
+    if not user or not user.is_authenticated:
+        return qs.none()
+    if user.is_superuser:
+        return qs
+    return qs.filter(
+        Q(is_public=True, status=1)
+        | Q(created_by_id=user.id)
+        | Q(permissions__target_type="user", permissions__target_id=user.id)
+    ).distinct()
+
 
 # ================================================================
 # 9.1.3 + 9.1.4 Document CRUD + Tree
@@ -46,7 +90,7 @@ def doc_list(request):
     status = _int(request.GET, "status", None)
     search = request.GET.get("search", "").strip()
 
-    qs = IspDocument.objects.filter(is_deleted=False)
+    qs = _visible_isp_docs(request.user)
     if status is not None:
         qs = qs.filter(status=status)
     if search:
@@ -86,6 +130,8 @@ def doc_create(request):
             parent = IspDocument.objects.get(pk=data["parent_id"])
         except IspDocument.DoesNotExist:
             return HttpResponseBadRequest("父文档不存在")
+        if not _isp_can(request.user, parent, "edit"):
+            return JsonResponse({"error": "无权在此文档下创建子文档"}, status=403)
 
     doc = IspDocument.objects.create(
         title=data["title"],
@@ -95,7 +141,7 @@ def doc_create(request):
         parent=parent,
         editor_mode=data.get("editor_mode", 0),
         status=data.get("status", 1),
-        is_public=data.get("is_public", True),
+        is_public=data.get("is_public", False),
         created_by=request.user,
     )
 
@@ -110,6 +156,8 @@ def doc_detail(request, doc_id: str):
     GET /api/documents/<doc_id>/
     """
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+    if not _isp_can(request.user, doc, "view"):
+        return JsonResponse({"error": "文档不存在或无权访问"}, status=404)
     return JsonResponse(_asdict(DocumentResponse.from_model(doc)))
 
 
@@ -124,7 +172,7 @@ def doc_update(request, doc_id: str):
         return JsonResponse({"error": "仅支持 PUT/PATCH"}, status=405)
 
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
-    if doc.created_by != request.user and not request.user.is_superuser:
+    if not _isp_can(request.user, doc, "edit"):
         return JsonResponse({"error": "无权编辑此文档"}, status=403)
 
     data = _parse_body(request)
@@ -136,7 +184,14 @@ def doc_update(request, doc_id: str):
     if "content_json" in data:
         doc.content_json = data["content_json"]
     if "parent_id" in data:
-        doc.parent = IspDocument.objects.filter(pk=data["parent_id"]).first() if data["parent_id"] else None
+        new_parent = None
+        if data["parent_id"]:
+            new_parent = IspDocument.objects.filter(pk=data["parent_id"], is_deleted=False).first()
+            if new_parent is None:
+                return HttpResponseBadRequest("父文档不存在")
+            if new_parent.pk == doc.pk or not _isp_can(request.user, new_parent, "edit"):
+                return JsonResponse({"error": "无权移动到该父文档"}, status=403)
+        doc.parent = new_parent
     if "sort_order" in data:
         doc.sort_order = data["sort_order"]
 
@@ -155,7 +210,7 @@ def doc_delete(request, doc_id: str):
         return JsonResponse({"error": "仅支持 DELETE"}, status=405)
 
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
-    if doc.created_by != request.user and not request.user.is_superuser:
+    if not _isp_can(request.user, doc, "admin"):
         return JsonResponse({"error": "无权删除此文档"}, status=403)
 
     doc.is_deleted = True
@@ -174,16 +229,20 @@ def doc_tree(request):
     不传 parent_id 返回根节点列表。
     """
     parent_id = request.GET.get("parent_id") or None
+    visible = _visible_isp_docs(request.user)
 
     if parent_id:
-        nodes = IspDocument.objects.filter(parent_id=parent_id, is_deleted=False)
+        parent = IspDocument.objects.filter(pk=parent_id, is_deleted=False).first()
+        if parent is None or not _isp_can(request.user, parent, "view"):
+            return JsonResponse({"error": "文档不存在或无权访问"}, status=404)
+        nodes = visible.filter(parent_id=parent_id)
     else:
-        nodes = IspDocument.objects.filter(parent__isnull=True, is_deleted=False)
+        nodes = visible.filter(parent__isnull=True)
 
     nodes = nodes.order_by("sort_order", "-updated_at")
 
     def _build_node(doc) -> dict:
-        children = IspDocument.objects.filter(parent=doc, is_deleted=False).order_by("sort_order")
+        children = visible.filter(parent=doc).order_by("sort_order")
         return _asdict(DocumentTreeNode(
             id=str(doc.id), title=doc.title,
             status=doc.status, is_public=doc.is_public,
@@ -205,6 +264,8 @@ def comment_list(request, doc_id: str):
     GET /api/documents/<doc_id>/comments/
     """
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+    if not _isp_can(request.user, doc, "view"):
+        return JsonResponse({"error": "文档不存在或无权访问"}, status=404)
 
     comments = IspComment.objects.filter(document=doc, parent__isnull=True).order_by("-created_at")
     items = []
@@ -228,6 +289,8 @@ def comment_create(request, doc_id: str):
         return JsonResponse({"error": "仅支持 POST"}, status=405)
 
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+    if not _isp_can(request.user, doc, "view"):
+        return JsonResponse({"error": "文档不存在或无权访问"}, status=404)
     data = _parse_body(request)
 
     if not data.get("content"):
@@ -278,6 +341,8 @@ def permission_list(request, doc_id: str):
     GET /api/documents/<doc_id>/permissions/
     """
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+    if not _isp_can(request.user, doc, "admin"):
+        return JsonResponse({"error": "无权查看文档权限"}, status=403)
     perms = IspDocPermission.objects.filter(document=doc)
     items = [_asdict(PermissionResponse.from_model(p)) for p in perms]
     return JsonResponse({"items": items})
@@ -295,7 +360,7 @@ def permission_grant(request, doc_id: str):
         return JsonResponse({"error": "仅支持 POST"}, status=405)
 
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
-    if doc.created_by != request.user and not request.user.is_superuser:
+    if not _isp_can(request.user, doc, "admin"):
         return JsonResponse({"error": "无权管理权限"}, status=403)
 
     data = _parse_body(request)
@@ -327,6 +392,9 @@ def permission_revoke(request, doc_id: str, perm_id: str):
     if request.method != "DELETE":
         return JsonResponse({"error": "仅支持 DELETE"}, status=405)
 
+    doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+    if not _isp_can(request.user, doc, "admin"):
+        return JsonResponse({"error": "无权管理权限"}, status=403)
     perm = get_object_or_404(IspDocPermission, pk=perm_id, document_id=doc_id)
     perm.delete()
     return JsonResponse({"success": True})
@@ -344,7 +412,7 @@ def permission_batch(request, doc_id: str):
         return JsonResponse({"error": "仅支持 POST"}, status=405)
 
     doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
-    if doc.created_by != request.user:
+    if not _isp_can(request.user, doc, "admin"):
         return JsonResponse({"error": "无权管理权限"}, status=403)
 
     data = _parse_body(request)
@@ -445,9 +513,14 @@ def attachment_list(request, doc_id: str = None):
     GET /api/documents/<doc_id>/attachments/
     GET /api/attachments/ (所有附件)
     """
-    qs = IspAttachment.objects.all()
+    visible_docs = _visible_isp_docs(request.user)
+    qs = IspAttachment.objects.filter(
+        Q(document__in=visible_docs) | Q(uploaded_by=request.user)
+    ).distinct()
     if doc_id:
-        get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+        doc = get_object_or_404(IspDocument, pk=doc_id, is_deleted=False)
+        if not _isp_can(request.user, doc, "view"):
+            return JsonResponse({"error": "文档不存在或无权访问"}, status=404)
         qs = qs.filter(document_id=doc_id)
 
     items = [_asdict(AttachmentResponse.from_model(a)) for a in qs.order_by("-created_at")]
@@ -487,6 +560,10 @@ def group_list(request):
     GET /api/groups/
     """
     groups = IspGroup.objects.all().order_by("name")
+    if not request.user.is_superuser:
+        groups = groups.filter(
+            Q(owner=request.user) | Q(memberships__user=request.user)
+        ).distinct()
     items = [{
         "id": str(g.id), "name": g.name, "description": g.description,
         "owner_name": g.owner.username if g.owner else "",
@@ -510,7 +587,7 @@ def _int(params, key, default=0):
     try:
         return int(params.get(key, default))
     except (TypeError, ValueError):
-        return default or 0
+        return default
 
 
 def _int_data(data, key, default=0):

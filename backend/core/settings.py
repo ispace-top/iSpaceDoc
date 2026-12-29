@@ -65,7 +65,7 @@ def _resolve_debug():
 
 DEBUG = _resolve_debug()
 
-VERSIONS = '1.0.1'
+VERSIONS = os.environ.get('ISDOC_VERSION', '1.0.1')
 
 ALLOWED_HOSTS_ENV = os.environ.get('ALLOWED_HOSTS')
 if ALLOWED_HOSTS_ENV:
@@ -75,6 +75,18 @@ if ALLOWED_HOSTS_ENV:
         ALLOWED_HOSTS = [h.strip() for h in ALLOWED_HOSTS_ENV.split(',') if h.strip()]
 else:
     ALLOWED_HOSTS = CONFIG.get('site', 'allowed_hosts', fallback='localhost,127.0.0.1').split(',')
+
+# 安装引导令牌：生产/容器环境必须配置，防止首个访问者抢占超级管理员账号
+SETUP_TOKEN = (
+    os.environ.get('ISDOC_SETUP_TOKEN')
+    or CONFIG.get('site', 'setup_token', fallback='')
+).strip()
+
+# 是否允许 WebHook / URL 图片抓取访问内网地址（默认禁止，防 SSRF）
+ALLOW_PRIVATE_OUTBOUND = (
+    os.environ.get('ISDOC_ALLOW_PRIVATE_OUTBOUND', '').strip().lower()
+    in ('1', 'true', 'yes', 'on')
+)
 
 # Application definition
 
@@ -242,11 +254,10 @@ LOGIN_URL = 'login'
 
 LANGUAGE_CODE = CONFIG.get('locale','language',fallback='zh-hans')
 
-TIME_ZONE = CONFIG.get('local','timezone', fallback='Asia/Shanghai')
+TIME_ZONE = CONFIG.get('locale','timezone', fallback=CONFIG.get('local','timezone', fallback='Asia/Shanghai'))
 
 USE_I18N = True
 
-USE_L10N = True
 
 USE_TZ = False
 
@@ -312,8 +323,14 @@ HAYSTACK_CONNECTIONS = {
     }
 }
 
+# 搜索索引更新是否异步执行（需要 Celery/Redis；默认同步，保证无 Redis 环境也能更新索引）
+SEARCH_INDEX_ASYNC = (
+    os.environ.get('ISDOC_SEARCH_INDEX_ASYNC', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    or CONFIG.getboolean('search', 'index_async', fallback=False)
+)
+
 # 当添加、修改、删除数据时，自动生成索引
-HAYSTACK_SIGNAL_PROCESSOR = 'haystack.signals.RealtimeSignalProcessor'
+HAYSTACK_SIGNAL_PROCESSOR = 'haystack.signals.BaseSignalProcessor'
 # 自定义高亮
 HAYSTACK_CUSTOM_HIGHLIGHTER = "backend.apps.doc.search.highlight.MyHighLighter"
 
@@ -344,7 +361,13 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 
 CSRF_COOKIE_SECURE = CONFIG.getboolean('session','cookie_secure',fallback=False)
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = None
+# 单次普通请求体上限（文件上传走 multipart 不受此限制；避免无限大请求打内存）
+try:
+    DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+        os.environ.get('ISDOC_MAX_MEMORY_UPLOAD_BYTES', str(50 * 1024 * 1024))
+    )
+except ValueError:
+    DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
 
 # CSRF 可信来源
 csrf_str = CONFIG.get("csrf_origin","allow",fallback=[])

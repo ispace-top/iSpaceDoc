@@ -2,7 +2,7 @@
 # ========================
 
 # ---- Django 核心 ----
-django==4.2.*  # LTS，Python 3.9+ 支持
+django==5.2.*  # LTS，Python 3.10+ 支持
 
 # ---- 基础通用库 ----
 whitenoise>=6.6
@@ -27,6 +27,8 @@ jieba==0.42.1  # 中文分词
 Markdown>=3.7
 mammoth>=1.8  # .docx 导入
 markdownify>=0.13  # HTML → Markdown 转换
+openpyxl>=3.1  # .xlsx 附件预览
+python-pptx>=0.6.23  # .pptx 附件预览
 
 # ---- PDF/导出 ----
 selenium>=4.25
@@ -49,7 +51,7 @@ psycopg2-binary==2.9.*
 # Redis
 redis[hiredis]==5.2.*
 # JWT + 密码
-python-jose[cryptography]==3.3.*
+python-jose[cryptography]>=3.4.0
 passlib[bcrypt]==1.7.*
 # 配置
 pydantic-settings==2.7.*

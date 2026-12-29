@@ -16,7 +16,11 @@ from .database import check_db_connection
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理。"""
-    # 启动时
+    # 启动时：缺少足够强度的 SECRET_KEY 时拒绝启动，避免空密钥导致 JWT 可被伪造
+    if not settings.secret_key or len(settings.secret_key.strip()) < 32:
+        raise RuntimeError(
+            "SECRET_KEY 未设置或长度不足 32 位，FastAPI 服务拒绝启动"
+        )
     db_ok = await check_db_connection()
     if not db_ok:
         import logging
@@ -32,7 +36,7 @@ def create_app() -> FastAPI:
         version="2.0.0",
         docs_url="/api/docs" if settings.debug else None,
         redoc_url="/api/redoc" if settings.debug else None,
-        openapi_url="/api/openapi.json",
+        openapi_url="/api/openapi.json" if settings.debug else None,
         lifespan=lifespan,
     )
 

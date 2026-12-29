@@ -6,7 +6,7 @@
 
 | 包名 | 版本 | 许可证 | 版权归属 |
 |------|------|--------|----------|
-| Django | 4.2 | BSD-3-Clause | Django Software Foundation |
+| Django | 5.2 | BSD-3-Clause | Django Software Foundation |
 | djangorestframework | 3.x | BSD | Encode OSS Ltd |
 | django-cors-headers | 4.x | MIT | Otto Yiu |
 | django-haystack | 3.x | BSD | Daniel Lindsley |

@@ -27,9 +27,11 @@ class Doc(models.Model):
     # v2.0 结构化绘图数据（思维导图 / Draw.io / Excalidraw）
     content_json = models.JSONField(null=True, blank=True, default=dict, verbose_name="结构化绘图数据")
     # 替代原 Project.role == 0 的公开访问开关
-    is_public = models.BooleanField(default=True, verbose_name="允许公开访问")
+    is_public = models.BooleanField(default=False, verbose_name="允许公开访问")
     # is_public=True 且密码非空 → 密码访问模式
     access_password = models.CharField(max_length=128, blank=True, default="", verbose_name="公开访问密码")
+    # 权限缓存版本（权限变更时自增，所有 worker 立即失效旧缓存）
+    perm_version = models.PositiveIntegerField(default=1, verbose_name='权限缓存版本')
     # 文档水印（从 Project 下放到 Doc）
     is_watermark = models.BooleanField(verbose_name="启用水印", default=False)
     watermark_type = models.IntegerField(verbose_name="水印样式", default=1)
@@ -104,7 +106,7 @@ class DocShare(models.Model):
     token = models.CharField(verbose_name="分享令牌",max_length=100,blank=True,null=True)
     doc = models.ForeignKey(Doc,on_delete=models.CASCADE)
     share_type = models.IntegerField(choices=((0,0),(1,1)),default=0)
-    share_value = models.CharField(max_length=10,verbose_name="访问口令",blank=True,null=True)
+    share_value = models.CharField(max_length=128,verbose_name="访问口令",blank=True,null=True)
     is_enable = models.BooleanField(default=True,verbose_name="是否启用")
     create_time = models.DateTimeField(auto_now_add=True)
 

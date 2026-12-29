@@ -95,7 +95,7 @@ class DocCRUDAPITest(_ClientTestBase):
     def test_create_doc(self):
         """POST /create_doc/ 应该返回 JSON 并包含 doc.id"""
         resp = self.client.post(
-            '/create_doc/',
+            '/documents/create/',
             data={'doc_name': 'API Created Doc', 'content': '# Hello', 'pre_content': '# Hello'},
         )
         self.assertEqual(resp.status_code, 200)
@@ -106,7 +106,7 @@ class DocCRUDAPITest(_ClientTestBase):
     def test_create_doc_missing_title(self):
         """标题为空应返回错误"""
         resp = self.client.post(
-            '/create_doc/',
+            '/documents/create/',
             data={'doc_name': '', 'content': 'no title'},
         )
         self.assertEqual(resp.status_code, 200)
@@ -124,7 +124,7 @@ class DocCRUDAPITest(_ClientTestBase):
             permission='admin', granted_by=self.user,
         )
         resp = self.client.post(
-            f'/modify_doc/{doc.id}/',
+            f'/documents/{doc.id}/edit/',
             data={'doc_name': 'New Title', 'content': 'Updated', 'editor_mode': 2},
         )
         self.assertIn(resp.status_code, [200, 302])
@@ -133,7 +133,7 @@ class DocCRUDAPITest(_ClientTestBase):
         """未登录用户无法创建文档"""
         self.client.logout()
         resp = self.client.post(
-            '/create_doc/',
+            '/documents/create/',
             data={'doc_name': 'Should Fail'},
         )
         self.assertNotEqual(resp.status_code, 200)
@@ -145,9 +145,8 @@ class DocCRUDAPITest(_ClientTestBase):
             create_user=self.user, top_doc=0, status=1,
         )
         resp = self.client.post(
-            '/del_doc/',
-            data=json.dumps({'doc_id': doc.id}),
-            content_type='application/json',
+            '/documents/delete/',
+            data={'doc_id': doc.id},
         )
         self.assertIn(resp.status_code, [200, 403])
 

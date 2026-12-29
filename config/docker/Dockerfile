@@ -24,18 +24,21 @@ RUN python -m pip install --upgrade pip \
 
 # Stage 2: Final stage
 FROM python:3.11-alpine
+ARG ISDOC_VERSION=1.0.1
+ENV ISDOC_VERSION=${ISDOC_VERSION}
 
 # 设置时区和基本环境变量
 ENV PYTHONUNBUFFERED=0 \
     TZ=Asia/Shanghai \
     LISTEN_PORT=8000 \
-    USER=admin \
     PIP_NO_PROXY='*' \
     ISDOC_CONFIG=config-docker.ini
 
 # 替换 alpine 软件仓库的源并安装运行时依赖
 RUN set -x \
     && apk add --no-cache tzdata ttf-dejavu fontconfig libmagic libffi-dev libxml2 \
+       libxslt mariadb-connector-c libjpeg-turbo libwebp freetype su-exec \
+       chromium chromium-chromedriver \
     && ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && echo "Asia/Shanghai" > /etc/timezone
 
 # 复制字体文件
@@ -58,7 +61,9 @@ RUN mkdir -p /app/iSpaceDoc/config/conf-templates \
 RUN ISDOC_CONFIG=config.ini python /app/iSpaceDoc/manage.py collectstatic --noinput
 
 # 设置启动脚本权限
-RUN chmod +x config/docker/entrypoint.sh config/tests/test_django.py
+RUN chmod +x config/docker/entrypoint.sh config/tests/test_django.py \
+    && addgroup -S app && adduser -S -G app app \
+    && chown -R app:app /app/iSpaceDoc
 
 # 暴露端口
 EXPOSE 8000

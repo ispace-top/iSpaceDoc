@@ -47,8 +47,14 @@ gen_env() {
     read -r -p "应用端口 [8000]: " APP_PORT
     APP_PORT="${APP_PORT:-8000}"
 
-    read -r -p "API 端口 [8000]: " API_PORT
+    read -r -p "API 端口 [8001]: " API_PORT
     API_PORT="${API_PORT:-8001}"
+
+    local elastic_password
+    elastic_password=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 || true)
+
+    read -r -p "Elasticsearch 密码 [自动生成]: " ELASTIC_PASSWORD
+    ELASTIC_PASSWORD="${ELASTIC_PASSWORD:-$elastic_password}"
 
     read -r -p "调试模式 (true/false) [false]: " DEBUG
     DEBUG="${DEBUG:-false}"
@@ -71,6 +77,9 @@ IMAGE_TAG=${IMAGE_TAG}
 # 端口映射
 APP_PORT=${APP_PORT}
 API_PORT=${API_PORT}
+
+# Elasticsearch 密码（compose 必填）
+ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
 
 # 调试模式
 DEBUG=${DEBUG}

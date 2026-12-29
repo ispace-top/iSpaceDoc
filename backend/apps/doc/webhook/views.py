@@ -10,6 +10,18 @@ from django.views.decorators.http import require_http_methods
 
 from .engine import EVENT_LABELS, WebHookEvent, WebHookEngine, sign_payload
 from .models import WebHookConfig, WebHookDelivery
+from backend.apps.doc.outbound import validate_outbound_url
+
+
+def _validate_webhook_url(url: str):
+    """返回错误信息；合法则返回 None。"""
+    if len(url) > 500:
+        return "URL 长度不能超过 500"
+    try:
+        validate_outbound_url(url)
+    except Exception as exc:
+        return str(exc)
+    return None
 
 
 @login_required
@@ -47,6 +59,9 @@ def webhook_config_create(request):
         return JsonResponse({"error": "名称不能为空"}, status=400)
     if not url:
         return JsonResponse({"error": "URL 不能为空"}, status=400)
+    url_error = _validate_webhook_url(url)
+    if url_error:
+        return JsonResponse({"error": f"URL 不合法：{url_error}"}, status=400)
 
     cfg = WebHookConfig.objects.create(
         name=name,
@@ -73,7 +88,11 @@ def webhook_config_update(request, config_id: int):
     if "name" in data:
         cfg.name = data["name"]
     if "url" in data:
-        cfg.url = data["url"]
+        url = str(data["url"]).strip()
+        url_error = _validate_webhook_url(url)
+        if url_error:
+            return JsonResponse({"error": f"URL 不合法：{url_error}"}, status=400)
+        cfg.url = url
     if "events" in data:
         cfg.events = data["events"]
     if "secret" in data and data["secret"] and data["secret"] != "***":

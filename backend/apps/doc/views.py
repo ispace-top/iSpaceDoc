@@ -33,6 +33,7 @@ import traceback
 import re
 import json
 import random
+import secrets
 import os
 import os.path
 import base64
@@ -40,6 +41,47 @@ import hashlib
 import tempfile
 import markdown
 from backend.apps.doc.report_html2pdf import convert as html2pdf
+
+
+def _doc_visible_q(user):
+    """ORM 过滤条件：当前用户可见的文档（公开/自己创建的/被授权的）。"""
+    from django.db.models import Q
+    from backend.apps.doc.services import get_granted_doc_ids
+    if not user.is_authenticated:
+        return Q(is_public=True)
+    if user.is_superuser:
+        return Q()
+    q = Q(is_public=True) | Q(create_user=user)
+    granted_ids = get_granted_doc_ids(user)
+    if granted_ids:
+        q |= Q(pk__in=granted_ids)
+    return q
+
+
+def _get_doc_perm(user, doc):
+    """返回用户对文档的有效权限：view/edit/admin 或 None。"""
+    if not user.is_authenticated:
+        return None
+    if user.is_superuser:
+        return 'admin'
+    if doc.create_user_id == user.id:
+        return 'admin'
+    from backend.apps.doc.services import PermissionService
+    return PermissionService.get_effective_permission(user, doc)
+
+
+def _can_view_doc(user, doc):
+    """统一文档查看权限判断（草稿仅创建者/超管可见，已删除不可见）。"""
+    if doc is None or doc.is_deleted:
+        return False
+    perm = _get_doc_perm(user, doc)
+    if perm is None:
+        return False
+    if doc.status == 0 and not (
+        user.is_authenticated and (user.is_superuser or doc.create_user_id == user.id)
+    ):
+        return False
+    return True
 
 
 def _record_browse_history(request, content_type, content_id, extra_id=None):
@@ -425,6 +467,17 @@ def _render_doc_page(request, doc):
             })
         raise Http404
 
+    # 访问密码：公开文档设置密码后，未授权用户需先验证
+    from backend.apps.doc.access_control import (
+        doc_password_bypassed, doc_requires_password, doc_unlock_session_key,
+    )
+    if doc_requires_password(doc) and not doc_password_bypassed(request.user, doc):
+        session_key = doc_unlock_session_key(doc.id)
+        if request.session.get(session_key) != doc.access_password:
+            return render(request, 'app_doc/access_password.html', {
+                'doc': doc, 'doc_id': doc.id, 'error': '',
+            })
+
     # @mention 解析
     import re, json
     mention_pattern = r'@([\w.@+-]+)'
@@ -438,11 +491,8 @@ def _render_doc_page(request, doc):
         doc_mention_users_json = json.dumps(doc_mention_users)
 
     # 分享信息
-    try:
-        doc_share = DocShare.objects.get(doc=doc)
-        is_share = True
-    except ObjectDoesNotExist:
-        is_share = False
+    doc_share = DocShare.objects.filter(doc=doc).order_by('-id').first()
+    is_share = doc_share is not None
 
     # 面包屑
     breadcrumb_items = []
@@ -490,6 +540,42 @@ def doc(request, pro_id, doc_id):
     except Exception as e:
         logger.exception("文档页面访问异常")
         raise Http404("文档不存在或无权访问")
+
+
+@require_http_methods(['GET', 'POST'])
+def unlock_document(request, doc_id):
+    """用访问密码解锁公开文档（成功后写入 session）。"""
+    doc = Doc.objects.filter(id=doc_id, status__in=[0, 1], is_deleted=False).first()
+    if doc is None or not doc.is_public or not doc.access_password:
+        return render(request, '404.html')
+
+    from backend.apps.doc.access_control import (
+        check_doc_access_password, doc_password_bypassed, doc_unlock_session_key,
+    )
+    if doc_password_bypassed(request.user, doc):
+        return redirect(f'/pages/{doc.id}/')
+    if request.method == 'GET':
+        return render(request, 'app_doc/access_password.html', {
+            'doc': doc, 'doc_id': doc.id, 'error': '',
+        })
+
+    from django.core.cache import cache
+    password = request.POST.get('password', '')
+    ip = request.META.get('REMOTE_ADDR', 'unknown')
+    cache_key = f'doc_pwd_fail_{doc.id}_{ip}'
+    fails = cache.get(cache_key, 0) or 0
+    if fails >= 5:
+        return render(request, 'app_doc/access_password.html', {
+            'doc': doc, 'doc_id': doc.id, 'error': _('尝试次数过多，请 5 分钟后再试'),
+        }, status=429)
+    if check_doc_access_password(doc, password):
+        cache.delete(cache_key)
+        request.session[doc_unlock_session_key(doc.id)] = doc.access_password
+        return redirect(f'/pages/{doc.id}/')
+    cache.set(cache_key, fails + 1, 300)
+    return render(request, 'app_doc/access_password.html', {
+        'doc': doc, 'doc_id': doc.id, 'error': _('访问密码错误'),
+    }, status=403)
 
 
 # 文档浏览页，可通过文档ID 访问
@@ -861,9 +947,11 @@ def remove_document(request):
 def get_document_children_count(request, doc_id):
     """返回某文档的直接和间接子文档数量，用于分级删除确认。"""
     try:
-        doc = Doc.objects.only('id', 'name').get(pk=doc_id)
+        doc = Doc.objects.only('id', 'name', 'is_public', 'create_user_id', 'status', 'is_deleted').get(pk=doc_id)
     except Doc.DoesNotExist:
         return JsonResponse({'status': False, 'data': _('文档不存在')})
+    if not _can_view_doc(request.user, doc):
+        return JsonResponse({'status': False, 'data': _('文档不存在或无权访问')}, status=403)
     from backend.apps.doc.services import DocService
     children = DocService._get_all_descendant_ids(doc_id)
     # 一级子文档
@@ -878,8 +966,6 @@ def get_document_children_count(request, doc_id):
 
 @login_required
 @require_POST
-@login_required()
-@require_POST
 def api_save_table_widths(request, doc_id):
     """保存表格列宽到文档的 content_json。"""
     import json
@@ -887,6 +973,10 @@ def api_save_table_widths(request, doc_id):
         doc = Doc.objects.get(pk=doc_id)
     except Doc.DoesNotExist:
         return JsonResponse({'status': False, 'msg': '文档不存在'})
+    perm = _get_doc_perm(request.user, doc)
+    if not request.user.is_superuser and doc.create_user_id != request.user.id \
+            and perm not in ('edit', 'admin'):
+        return JsonResponse({'status': False, 'msg': '无权编辑此文档'}, status=403)
     try:
         body = json.loads(request.body.decode('utf-8'))
     except Exception:
@@ -907,9 +997,11 @@ def api_save_table_widths(request, doc_id):
 def api_load_table_widths(request, doc_id):
     """读取 content_json 中保存的表格列宽。"""
     try:
-        doc = Doc.objects.only('content_json').get(pk=doc_id)
+        doc = Doc.objects.only('content_json', 'is_public', 'create_user_id', 'status', 'is_deleted').get(pk=doc_id)
     except Doc.DoesNotExist:
         return JsonResponse({'status': False, 'msg': '文档不存在'})
+    if not _can_view_doc(request.user, doc):
+        return JsonResponse({'status': False, 'msg': '文档不存在或无权访问'}, status=403)
     cj = doc.content_json
     if isinstance(cj, dict) and '_table_widths' in cj:
         return JsonResponse({'status': True, 'widths': cj['_table_widths']})
@@ -1120,28 +1212,36 @@ def relocate_document(request):
             return JsonResponse({'status':False,'data':_("无权操作文档")})
     except ObjectDoesNotExist:
         return JsonResponse({'status':False,'data':_('文档不存在')})
-    # 判断上级文档是否存在
-    # 跨文集移动时，目标父文档的 top_doc 可能与源文档的 pro_id 不同
-    # 此时使用目标父文档的 top_doc 作为新的文集 ID
+    # 目标父文档：move_type=3（拖拽排序）使用 new_parent_id，其余使用 parent_id
     try:
-        if parent_id != '0':
-            parent = Doc.objects.get(id=int(parent_id), status=1)
-            if parent.top_doc != int(pro_id):
-                pro_id = str(parent.top_doc)
-    except ObjectDoesNotExist:
-        return JsonResponse({'status':False,'data':_('上级文档不存在')})
-    # 防循环引用：目标不能是源文档的子孙（仅移动操作）
-    if move_type in ('1', '3') and parent_id != '0':
-        if int(parent_id) == int(doc_id):
-            return JsonResponse({'status':False,'data':_('不能将文档移动到自身下')})
-        if int(parent_id) in DocService._get_all_descendant_ids(int(doc_id)):
-            return JsonResponse({'status':False,'data':_('不能将文档移动到自身或子孙文档下')})
+        if move_type == '3':
+            raw_target = request.POST.get('new_parent_id', parent_id)
+        else:
+            raw_target = parent_id
+        target_parent_id = int(raw_target) if str(raw_target) not in ('', '0', 'None') else 0
+    except (TypeError, ValueError):
+        return JsonResponse({'status': False, 'data': _('上级文档参数不正确')})
+
+    parent = None
+    if target_parent_id:
+        parent = Doc.objects.filter(id=target_parent_id, status=1, is_deleted=False).first()
+        if parent is None:
+            return JsonResponse({'status': False, 'data': _('上级文档不存在')})
+        # 移动到新的父文档下需要目标父文档的编辑权限；同一父级内排序只需源文档编辑权限
+        if target_parent_id != (doc.parent_doc or 0) and _get_doc_perm(request.user, parent) not in ('edit', 'admin'):
+            return JsonResponse({'status': False, 'data': _('无权移动到该父文档下')}, status=403)
+        if parent.top_doc != int(pro_id):
+            pro_id = str(parent.top_doc)
+        if move_type in ('1', '3'):
+            if target_parent_id == int(doc_id):
+                return JsonResponse({'status': False, 'data': _('不能将文档移动到自身下')})
+            if target_parent_id in DocService._get_all_descendant_ids(int(doc_id)):
+                return JsonResponse({'status': False, 'data': _('不能将文档移动到自身或子孙文档下')})
     # 复制文档
     if move_type == '3':
         # 拖拽排序：更新 sort 字段，仅同级内 reorder
-        from django.db import transaction as db_transaction
         new_index = int(request.POST.get('new_index', 0))
-        new_parent_id = int(request.POST.get('new_parent_id', parent_id))
+        new_parent_id = target_parent_id
         try:
             # 如果换了父级（与数据库中的当前 parent_doc 比较，而非前端传来的 parent_id）
             if (doc.parent_doc or 0) != new_parent_id:
@@ -1276,7 +1376,7 @@ def api_doc_move(request, doc_id):
         if target_perm not in ('edit', 'admin') and target.create_user != request.user and not request.user.is_superuser:
             return JsonResponse({'status': False, 'data': '无权移动到此父文档'})
 
-    result = DocService.move(doc_id, parent_id, position)
+    result = DocService.move(doc_id, parent_id, position, request.user)
     if 'error' in result:
         return JsonResponse({'status': False, 'data': result['error']})
     return JsonResponse({'status': True, 'data': result})
@@ -1461,35 +1561,56 @@ def quick_publish_document(request):
 
 
 # 私密文档分享
+def _share_session_key(token):
+    return f'sharedoc_ok_{token}'
+
+
+def _upsert_doc_share(doc, share_type, raw_value='', is_enable=True):
+    """创建/更新文档分享：随机 token，私密口令哈希存储，旧 token 立即失效。"""
+    from backend.apps.doc.access_control import hash_secret
+    share_type = int(share_type)
+    raw_value = (raw_value or '').strip()
+    hashed = hash_secret(raw_value) if share_type == 1 and raw_value else ''
+    token = secrets.token_urlsafe(32)
+    existing = DocShare.objects.filter(doc=doc).order_by('id').first()
+    if existing is None:
+        return DocShare.objects.create(
+            token=token, doc=doc, share_type=share_type,
+            share_value=hashed, is_enable=is_enable,
+        )
+    # 同一文档只保留一条有效分享记录（旧链接失效）
+    DocShare.objects.filter(doc=doc).exclude(pk=existing.pk).update(is_enable=False)
+    existing.token = token
+    existing.share_type = share_type
+    existing.share_value = hashed
+    existing.is_enable = is_enable
+    existing.save(update_fields=['token', 'share_type', 'share_value', 'is_enable'])
+    return existing
+
+
 @require_http_methods(['GET','POST'])
 def share_document(request):
+    from backend.apps.doc.access_control import verify_secret
     if request.method == 'GET':
-        share_token = request.GET.get('token')
-        # 判断是否存在分享
+        share_token = request.GET.get('token') or ''
         try:
-            share_doc = DocShare.objects.get(token=share_token,is_enable=True)
+            share_doc = DocShare.objects.get(token=share_token, is_enable=True)
             doc = share_doc.doc
             # 公开分享
             if share_doc.share_type == 0:
                 return render(request, 'app_doc/share/shared_link_create.html', locals())
-            # 私密分享
-            else:
-                doc_id_base64 = base64.standard_b64encode(str(share_doc.doc.id).encode())
-                # 不存在公开分享的文档，则判断验证分享码
-                share_cookie_name = 'sharedoc-{}'.format(share_token)
-                share_value = request.COOKIES.get(share_cookie_name) if share_cookie_name in request.COOKIES.keys() else 0
-                if share_doc.share_value == share_value:
-                    return render(request, 'app_doc/share/shared_link_create.html', locals())
-                else:
-                    share_pwd = request.GET.get('pwd', '')
-                    return redirect('/share_doc_check/?surl={}&pwd={}'.format(share_token, share_pwd))
+            # 私密分享：使用服务端 session 记录已验证状态，不把口令写入 cookie
+            if request.session.get(_share_session_key(share_token)) == share_doc.share_value:
+                return render(request, 'app_doc/share/shared_link_create.html', locals())
+            return redirect('{}?surl={}'.format(reverse('share_doc_check'), share_token))
         except ObjectDoesNotExist:
-            return render(request,'404.html')
+            return render(request, '404.html')
     elif request.method == 'POST':
+        if not request.user.is_authenticated:
+            return JsonResponse({'status': False, 'data': _('请先登录')}, status=401)
         doc_id = request.POST.get('doc_id') or request.POST.get('id')
         action = request.POST.get('action', '')
         try:
-            # 获取请求参数
             doc = Doc.objects.get(id=doc_id)
             from backend.apps.doc.services import PermissionService
             effective_perm = PermissionService.get_effective_permission(request.user, doc)
@@ -1501,65 +1622,58 @@ def share_document(request):
                 DocShare.objects.filter(doc=doc, is_enable=True).update(is_enable=False)
                 return JsonResponse({'status': True, 'data': 'cancelled'})
 
-            share_type = request.POST.get('share_type', 0)
-            share_value = request.POST.get('share_pwd') or request.POST.get('share_value', 0)
+            try:
+                share_type = int(request.POST.get('share_type', 0))
+            except (TypeError, ValueError):
+                return JsonResponse({'status': False, 'data': _('分享类型不正确')})
+            if share_type not in (0, 1):
+                return JsonResponse({'status': False, 'data': _('分享类型不正确')})
+            share_value = (request.POST.get('share_pwd') or request.POST.get('share_value') or '').strip()
+            if share_type == 1 and not share_value:
+                return JsonResponse({'status': False, 'data': _('请设置分享口令')})
             is_enable = request.POST.get('is_enable', True)
-            if is_enable == 'false':
-                is_enable = False
-            else:
-                is_enable = True
-            # 生成分享文档Token
-            share_token = hashlib.md5()
-            share_token.update("{}_{}".format(doc_id,request.user.username).encode())
-            share_token = share_token.hexdigest()
-            # 创建或更新分享信息
-            doc_share = DocShare.objects.update_or_create(
-                token=share_token,
-                defaults={'doc': doc,
-                          'share_type': share_type,
-                          'share_value':share_value,
-                          'is_enable':is_enable
-                          }
-            )
-            if int(share_type) == 0:
-                data = {
-                    'doc':share_token
-                }
-            else:
-                data = {
-                    'doc': share_token,
-                    'share_value':share_value
-                }
-            return JsonResponse({'status':True,'data':data})
+            is_enable = str(is_enable).lower() not in ('false', '0', 'off')
+
+            doc_share = _upsert_doc_share(doc, share_type, share_value, is_enable)
+            data = {'doc': doc_share.token}
+            if share_type == 1:
+                data['share_value'] = share_value
+            return JsonResponse({'status': True, 'data': data})
         except ObjectDoesNotExist:
-            return JsonResponse({'status':False,'data':_('文档不存在')})
+            return JsonResponse({'status': False, 'data': _('文档不存在')})
 
 
 # 验证文档分享码
 def share_doc_check(request):
-    doc_token = request.GET.get('surl', '')
+    from backend.apps.doc.access_control import verify_secret
+    doc_token = request.GET.get('surl', '') or request.POST.get('surl', '')
+    if not doc_token:
+        return render(request, '404.html')
+    share_doc = DocShare.objects.filter(token=doc_token, is_enable=True, share_type=1).first()
+    if share_doc is None:
+        return render(request, '404.html')
+
     if request.method == 'GET':
-        if doc_token != '':
-            doc_share = DocShare.objects.get(token=doc_token)
-            share_cookie_name = 'sharedoc-{}'.format(doc_token)
-            share_value = request.COOKIES.get(share_cookie_name) if share_cookie_name in request.COOKIES.keys() else 0
-            if doc_share.share_value == share_value:
-                return redirect("/share_doc/?token={}".format(doc_token))
-            else:
-                return render(request,'app_doc/share/shared_link_verify.html',locals())
-        else:
-            return render(request,'404.html')
-    else:
-        # 接收参数值
-        share_value = request.POST.get('share_value','')
-        # 查询数据
-        if DocShare.objects.filter(token=doc_token,share_type=1,share_value=share_value).exists():
-            obj = redirect("/share_doc/?token={}".format(doc_token))
-            obj.set_cookie('sharedoc-{}'.format(doc_token),share_value)
-            return obj
-        else:
-            errormsg = _("分享访问口令错误")
-            return render(request, 'app_doc/share/shared_link_verify.html', locals())
+        if request.session.get(_share_session_key(doc_token)) == share_doc.share_value:
+            return redirect('{}?token={}'.format(reverse('share_doc'), doc_token))
+        return render(request, 'app_doc/share/shared_link_verify.html', locals())
+
+    # 接收参数值并进行限速校验
+    share_value = request.POST.get('share_value', '')
+    from django.core.cache import cache
+    ip = request.META.get('REMOTE_ADDR', 'unknown')
+    cache_key = f'share_pwd_fail_{doc_token}_{ip}'
+    fails = cache.get(cache_key, 0) or 0
+    if fails >= 5:
+        errormsg = _('尝试次数过多，请稍后再试')
+        return render(request, 'app_doc/share/shared_link_verify.html', locals(), status=429)
+    if verify_secret(share_value, share_doc.share_value):
+        cache.delete(cache_key)
+        request.session[_share_session_key(doc_token)] = share_doc.share_value
+        return redirect('{}?token={}'.format(reverse('share_doc'), doc_token))
+    cache.set(cache_key, fails + 1, 300)
+    errormsg = _('分享访问口令错误')
+    return render(request, 'app_doc/share/shared_link_verify.html', locals(), status=403)
 
 
 # 管理文档分享
@@ -1604,7 +1718,8 @@ def manage_doc_share(request):
                     'token':doc.token,
                     'doc_name':doc.doc.name,
                     'share_type':doc.share_type,
-                    'share_value':doc.share_value,
+                    'has_share_value': bool(doc.share_value),
+                    'share_value': '',
                     'share_status':doc.is_enable,
                     'create_time':doc.create_time
                 }
@@ -1660,21 +1775,14 @@ def manage_doc_share(request):
             share_value = request.POST.get('share_value', '')
             try:
                 doc = Doc.objects.get(id=doc_id, create_user=request.user)
-                share_token = hashlib.md5()
-                share_token.update("{}_{}".format(doc_id, request.user.username).encode())
-                share_token = share_token.hexdigest()
-                DocShare.objects.update_or_create(
-                    token=share_token,
-                    defaults={
-                        'doc': doc,
-                        'share_type': int(share_type),
-                        'share_value': share_value,
-                        'is_enable': True
-                    }
-                )
+                share_type_int = int(share_type)
+                share_value = (share_value or '').strip()
+                if share_type_int == 1 and not share_value:
+                    return JsonResponse({'status': False, 'data': _('请设置分享口令')})
+                doc_share = _upsert_doc_share(doc, share_type_int, share_value, True)
                 return JsonResponse({'status': True, 'data': {
-                    'token': share_token,
-                    'share_type': int(share_type),
+                    'token': doc_share.token,
+                    'share_type': share_type_int,
                     'share_value': share_value
                 }})
             except Doc.DoesNotExist:
@@ -1685,8 +1793,9 @@ def manage_doc_share(request):
             share_value = request.POST.get('share_value', '')
             try:
                 share = DocShare.objects.get(token=token, doc__create_user=request.user)
-                share.share_value = share_value
-                share.save()
+                from backend.apps.doc.access_control import hash_secret
+                share.share_value = hash_secret((share_value or '').strip())
+                share.save(update_fields=['share_value'])
                 return JsonResponse({'status': True, 'data': 'ok'})
             except DocShare.DoesNotExist:
                 return JsonResponse({'status': False, 'data': _('分享不存在')})
@@ -1949,21 +2058,14 @@ def manage_img_group(request):
             share_value = request.POST.get('share_value', '')
             try:
                 doc = Doc.objects.get(id=doc_id, create_user=request.user)
-                share_token = hashlib.md5()
-                share_token.update("{}_{}".format(doc_id, request.user.username).encode())
-                share_token = share_token.hexdigest()
-                DocShare.objects.update_or_create(
-                    token=share_token,
-                    defaults={
-                        'doc': doc,
-                        'share_type': int(share_type),
-                        'share_value': share_value,
-                        'is_enable': True
-                    }
-                )
+                share_type_int = int(share_type)
+                share_value = (share_value or '').strip()
+                if share_type_int == 1 and not share_value:
+                    return JsonResponse({'status': False, 'data': _('请设置分享口令')})
+                doc_share = _upsert_doc_share(doc, share_type_int, share_value, True)
                 return JsonResponse({'status': True, 'data': {
-                    'token': share_token,
-                    'share_type': int(share_type),
+                    'token': doc_share.token,
+                    'share_type': share_type_int,
                     'share_value': share_value
                 }})
             except Doc.DoesNotExist:
@@ -1974,8 +2076,9 @@ def manage_img_group(request):
             share_value = request.POST.get('share_value', '')
             try:
                 share = DocShare.objects.get(token=token, doc__create_user=request.user)
-                share.share_value = share_value
-                share.save()
+                from backend.apps.doc.access_control import hash_secret
+                share.share_value = hash_secret((share_value or '').strip())
+                share.save(update_fields=['share_value'])
                 return JsonResponse({'status': True, 'data': 'ok'})
             except DocShare.DoesNotExist:
                 return JsonResponse({'status': False, 'data': _('分享不存在')})
@@ -2182,7 +2285,8 @@ def search(request):
     # 检查全局搜索方式配置：若设为全文搜索，重定向到 Haystack 搜索引擎
     try:
         global_search_type = SysSetting.objects.get(name='search_type')
-        if global_search_type.value == '1' and kw:
+        from backend.apps.doc.search.backends.config import get_configured_backend_name
+        if global_search_type.value == '1' and kw and get_configured_backend_name() == 'whoosh':
             from django.http import HttpResponseRedirect
             from urllib.parse import urlencode
             params = request.GET.copy()
@@ -2235,16 +2339,17 @@ def search(request):
         # 搜索文档
         if search_type == 'doc':
             if is_auth:
-                # 认证用户：搜索公开文档 + 自己的文档
+                # 认证用户：公开文档 + 自己的文档 + 被授权的文档
                 data_list = Doc.objects.filter(
-                    Q(is_public=True) | Q(create_user=request.user),
+                    _doc_visible_q(request.user),
+                    Q(status=1, is_deleted=False),
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                     Q(name__icontains=kw) | Q(content__icontains=kw) | Q(pre_content__icontains=kw)  # 筛选文档标题和内容中包含搜索词
                 ).order_by('-create_time')
             else:
                 # 游客：仅搜索公开文档
                 data_list = Doc.objects.filter(
-                    Q(is_public=True),
+                    Q(is_public=True, status=1, is_deleted=False),
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                     Q(name__icontains=kw) | Q(content__icontains=kw) | Q(pre_content__icontains=kw)  # 筛选文档标题和内容中包含搜索词
                 ).order_by('-create_time')
@@ -2258,7 +2363,8 @@ def search(request):
                 tag_doc_list = [i.doc.id for i in DocTag.objects.filter(tag__in=tag_list)] # 获取符合条件的标签文档
 
                 data_list = Doc.objects.filter(
-                    Q(is_public=True) | Q(create_user=request.user),  # 公开或自己的文档
+                    _doc_visible_q(request.user),  # 公开 / 自己的 / 被授权的文档
+                    Q(status=1, is_deleted=False),
                     Q(id__in=tag_doc_list), # 包含符合条件标签的文档ID列表
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                 ).order_by('-create_time')
@@ -2269,7 +2375,7 @@ def search(request):
                 tag_doc_list = [i.doc.id for i in DocTag.objects.filter(tag__in=tag_list)]  # 获取符合条件的标签文档
 
                 data_list = Doc.objects.filter(
-                    Q(is_public=True),  # 仅公开文档
+                    Q(is_public=True, status=1, is_deleted=False),  # 仅公开文档
                     Q(id__in=tag_doc_list),  # 包含符合条件标签的文档ID列表
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                 ).order_by('-create_time')
@@ -2533,107 +2639,67 @@ def manage_doc_tag(request):
 
 
 # 标签文档关系页
-def tag_docs(request,tag_id):
-    # 获取标签
+def tag_docs(request, tag_id):
+    """标签文档列表与关系图（只基于当前用户可见的文档生成）。"""
     try:
-        # 颜色列表
         color_list = ['#37a2da', '#32c5e9', '#67e0e3', '#9fe6b8', '#ffdb5c', '#ff9f7f', '#fb7293', '#e062ae', '#e062ae']
-        # 获取标签信息
         tag = Tag.objects.get(id=int(tag_id))
-        # 获取标签的文档信息
-        # 如果访问者已经登录
-        if request.user.is_authenticated:
-            # 判断是否为标签的创建者
-            if request.user == tag.create_user:
-                # 获取标签的所有文档
-                docs = DocTag.objects.filter(tag=tag,doc__status=1,doc__is_deleted=False)
-            else:
-                # 获取公开文档 + 自己的文档
-                view_docs = Doc.objects.filter(
-                    Q(is_public=True) | Q(create_user=request.user),
-                    status=1, is_deleted=False
-                )
-                docs = DocTag.objects.filter(tag=tag, doc__in=view_docs)
+        visible_docs = Doc.objects.filter(status=1, is_deleted=False).filter(
+            _doc_visible_q(request.user)
+        )
+        docs = DocTag.objects.filter(tag=tag, doc__in=visible_docs).select_related('doc')
 
-        else:
-            # 游客：仅公开文档
-            view_docs = Doc.objects.filter(is_public=True, status=1, is_deleted=False)
-            docs = DocTag.objects.filter(tag=tag, doc__in=view_docs)
+        # 仅基于可见文档构建标签节点与关系，避免泄露私有文档标题/标签
+        visible_doctags = list(
+            DocTag.objects.filter(doc__in=visible_docs).select_related('tag', 'doc')
+        )
+        doc_tags_map = {}
+        tag_counts = {}
+        for dt in visible_doctags:
+            doc_tags_map.setdefault(dt.doc_id, []).append(dt.tag)
+            tag_counts[dt.tag_id] = tag_counts.get(dt.tag_id, 0) + 1
 
-        # 获取文档的其他标签信息
-        current_link_list = [] # 文档的所有标签ID列表
-        for doc in docs:
-            other_tags = [str(i.tag.id) for i in DocTag.objects.filter(~Q(tag=tag), doc=doc.doc)]
-            current_link_list.extend(other_tags)
-
-        # 标签的节点列表
-        tag_nodes_list = [
-            # {'id':str(tag.id),'name':tag.name,'symbolSize':50,'value':docs.count(),'itemStyle':{'color':random.choice(color_list)}}
-        ]
-        # 标签的关系列表
-        tag_links_list = []
-        # 标签分类列表
+        tag_nodes_list = []
         tag_cate = []
+        for t in Tag.objects.filter(create_user=tag.create_user).order_by('id'):
+            if t.id != tag.id and t.id not in tag_counts:
+                continue
+            count = tag_counts.get(t.id, 0)
+            tag_cate.append({'id': t.id, 'name': t.name})
+            tag_nodes_list.append({
+                'id': str(t.id),
+                'name': t.name,
+                'symbolSize': 50 if t.name == tag.name else 25,
+                'value': count,
+                'itemStyle': {'color': random.choice(color_list)},
+            })
 
-        # 添加用户创建的所有标签到节点列表
-        for t in Tag.objects.filter(create_user=tag.create_user):
-            tag_cate.append({'name':t.name})
-            if t.name == tag.name:
-                item = {
-                    'id': str(t.id),
-                    'name': t.name,
-                    'symbolSize': 50,
-                    'value': DocTag.objects.filter(tag=t,doc__status=1,doc__is_deleted=False).count(),
-                    'itemStyle': {'color': random.choice(color_list)}
-                }
-            else:
-                item = {
-                    'id':str(t.id),
-                    'name':t.name,
-                    'symbolSize':25,
-                    'value':DocTag.objects.filter(tag=t,doc__status=1,doc__is_deleted=False).count(),
-                    'itemStyle':{'color':random.choice(color_list)}
-                }
-            tag_nodes_list.append(item)
-            # 查询非主标签的关联标签
-            sub_tags = DocTag.objects.filter(tag=t,doc__status=1,doc__is_deleted=False) # 获取包含t标签的文档
-            for sub_tag in sub_tags:
-                sub_docs = DocTag.objects.filter(doc=sub_tag.doc,doc__is_deleted=False) # 获取包含文档的标签
-                for sub_doc in sub_docs:
-                    if str(sub_tag.tag.id) != str(sub_doc.tag.id):
-                        item = {
-                            'source': str(sub_tag.tag.id),
-                            'target': str(sub_doc.tag.id),
-                            'value' : sub_doc.doc.name,
-                            'id': sub_doc.doc.id,
-                            'pid': sub_doc.doc.top_doc,
-                            'label':{
-                                'normal':{
-                                    'show':'true',
-                                    'formatter':"{c}",
-                                    'fontsize':'10px',
-                                }
+        tag_links_list = []
+        for doc in visible_docs:
+            tags = doc_tags_map.get(doc.id, [])
+            for source_tag in tags:
+                for target_tag in tags:
+                    if source_tag.id == target_tag.id:
+                        continue
+                    item = {
+                        'source': str(source_tag.id),
+                        'target': str(target_tag.id),
+                        'value': doc.name,
+                        'id': doc.id,
+                        'pid': doc.top_doc,
+                        'label': {
+                            'normal': {
+                                'show': 'true',
+                                'formatter': "{c}",
+                                'fontsize': '10px',
                             }
-                        }
-                        item_1 = {
-                            'source': str(sub_doc.tag.id),
-                            'target': str(sub_tag.tag.id),
-                            'value': sub_doc.doc.name,
-                            'id':sub_doc.doc.id,
-                            'pid': sub_doc.doc.top_doc,
-                            'label': {
-                                'normal': {
-                                    'show': 'true',
-                                    'formatter': "{c}",
-                                    'fontsize': '10px',
-                                }
-                            }
-                        }
-                        if item_1 not in tag_links_list:
-                            tag_links_list.append(item)
+                        },
+                    }
+                    if item not in tag_links_list:
+                        tag_links_list.append(item)
 
         return render(request, 'app_doc/tag_document_list.html', locals())
-    except Exception as e:
+    except Exception:
         logger.exception(_("标签文档页访问异常"))
         return render(request, '404.html')
 
@@ -2926,12 +2992,17 @@ def get_comments_tree(comments):
 
 @login_required()
 @require_http_methods(['GET', 'POST'])
-def document_comments_handler(request, pro_id, doc_id):
-    """获取/发表文档评论"""
+def document_comments_handler(request, pro_id=None, doc_id=None):
+    """获取/发表文档评论（兼容新旧两种 URL）。"""
+    if doc_id is None:
+        # 新版 URL: /pages/<doc_id>/comments/ —— 单个参数被 pro_id 接收
+        doc_id, pro_id = pro_id, None
     try:
-        doc = Doc.objects.get(id=doc_id, top_doc=pro_id, status=1)
+        doc = Doc.objects.get(id=doc_id, status__in=[0, 1], is_deleted=False)
     except Doc.DoesNotExist:
-        return JsonResponse({'status': False, 'data': _('文档不存在')})
+        return JsonResponse({'status': False, 'data': _('文档不存在')}, status=404)
+    if not _can_view_doc(request.user, doc):
+        return JsonResponse({'status': False, 'data': _('文档不存在或无权访问')}, status=403)
 
     if request.method == 'GET':
         comments = DocComment.objects.filter(doc=doc, is_active=True).select_related('user', 'doc__create_user').order_by('create_time')
@@ -3014,9 +3085,11 @@ def toggle_document_like(request, doc_id):
     点赞/取消时向文档作者发送聚合通知（同文档同日汇总为一条）。
     """
     try:
-        doc = Doc.objects.get(id=doc_id, status__in=[0, 1])
+        doc = Doc.objects.get(id=doc_id, status__in=[0, 1], is_deleted=False)
     except Doc.DoesNotExist:
         return JsonResponse({'status': False, 'data': _('文档不存在')})
+    if not _can_view_doc(request.user, doc):
+        return JsonResponse({'status': False, 'data': _('文档不存在或无权访问')}, status=403)
     like, created = DocLike.objects.get_or_create(doc=doc, user=request.user)
     if not created:
         like.delete()
@@ -3100,9 +3173,11 @@ def inline_comments(request, pro_id=None, doc_id=None):
     if doc_id is None and pro_id is not None:
         doc_id = pro_id  # V2 URL: /pages/<doc_id>/inline-comments/ — only one captured arg
     try:
-        doc = Doc.objects.get(id=doc_id, status__in=[0, 1])
+        doc = Doc.objects.get(id=doc_id, status__in=[0, 1], is_deleted=False)
     except Doc.DoesNotExist:
         return JsonResponse({'status': False, 'data': _('文档不存在')})
+    if not _can_view_doc(request.user, doc):
+        return JsonResponse({'status': False, 'data': _('文档不存在或无权访问')}, status=403)
 
     if request.method == 'GET':
         all_comments = list(InlineComment.objects.filter(

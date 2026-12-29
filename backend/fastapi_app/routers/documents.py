@@ -7,8 +7,9 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
+from django.db.models import Q
 
-from ..auth import get_current_user, CurrentUser, get_optional_user
+from ..auth import get_current_user, CurrentUser
 from ..dependencies import get_django_doc_model
 
 router = APIRouter()
@@ -58,18 +59,21 @@ class PaginatedDocuments(BaseModel):
 # ---- Routes ----
 
 @router.get("/documents/", response_model=PaginatedDocuments)
-async def list_documents(
+def list_documents(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     search: str = Query(""),
-    user: Optional[CurrentUser] = Depends(get_optional_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    """获取文档列表。"""
+    """获取文档列表（仅公开已发布文档或当前用户自己的文档）。"""
     IspDocument = get_django_doc_model()
 
     qs = IspDocument.objects.filter(is_deleted=False)
+    if not user.is_superuser:
+        qs = qs.filter(
+            Q(is_public=True, status=1) | Q(created_by_id=user.id)
+        )
     if search:
-        from django.db.models import Q
         qs = qs.filter(Q(title__icontains=search) | Q(content_plain__icontains=search))
 
     total = qs.count()
@@ -96,15 +100,19 @@ async def list_documents(
 
 
 @router.get("/documents/{doc_id}/", response_model=DocumentOut)
-async def get_document(
+def get_document(
     doc_id: str,
-    user: Optional[CurrentUser] = Depends(get_optional_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    """获取文档详情。"""
+    """获取文档详情（仅公开已发布文档或当前用户自己的文档）。"""
     IspDocument = get_django_doc_model()
     try:
         doc = IspDocument.objects.get(pk=doc_id, is_deleted=False)
     except IspDocument.DoesNotExist:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    if not user.is_superuser and doc.created_by_id != user.id and not (
+        doc.is_public and doc.status == 1
+    ):
         raise HTTPException(status_code=404, detail="文档不存在")
 
     return DocumentOut(
@@ -118,7 +126,7 @@ async def get_document(
 
 
 @router.post("/documents/", response_model=DocumentOut, status_code=201)
-async def create_document(
+def create_document(
     body: DocumentCreate,
     user: CurrentUser = Depends(get_current_user),
 ):

@@ -242,7 +242,7 @@ class DocumentAPITests(TestCase):
     # TC-DOC-004: 编辑文档
     def test_modify_doc(self):
         self.client.login(username='writer', password='testpass')
-        resp = self.client.post(f'/modify_doc/{self.doc.pk}/', {
+        resp = self.client.post(f'/documents/{self.doc.pk}/edit/', {
             'doc_id': self.doc.pk,
             'doc_name': 'ModifiedDoc',
             'content': '# Modified Content',
@@ -354,7 +354,7 @@ class DocumentAPITests(TestCase):
             anchor_hash='abc', selected_text='Hello',
             user=self.user, content='to delete',
         )
-        resp = self.client.post(f'/inline-comment/{ic.pk}/delete/')
+        resp = self.client.post(f'/comments/inline/{ic.pk}/delete/')
         self.assertEqual(resp.status_code, 200)
         data = json.loads(resp.content)
         self.assertTrue(data.get('status'))
@@ -430,7 +430,7 @@ class PermissionAPITests(TestCase):
         self.client.login(username='viewer', password='pass')
         proj = Doc.objects.create(name='PublicDoc', create_user=self.admin, parent_doc=0, status=1)
         doc = Doc.objects.create(name='PubDoc', top_doc=proj.pk,
-                                  create_user=self.admin, status=1)
+                                  create_user=self.admin, status=1, is_public=True)
         from backend.apps.doc.services import PermissionService
         perm = PermissionService.get_effective_permission(self.viewer, doc)
         self.assertEqual(perm, 'view')
@@ -661,7 +661,7 @@ class SecurityAPITests(TestCase):
     # TC-SEC-002: 权限穿透-修改他人文档
     def test_no_permission_modify(self):
         self.client.login(username='attacker', password='pass')
-        resp = self.client.post(f'/modify_doc/{self.doc.pk}/', {
+        resp = self.client.post(f'/documents/{self.doc.pk}/edit/', {
             'name': 'Hacked', 'content': '# Hacked',
             'editor_mode': 0, 'top_doc': self.parent_doc.pk,
             'parent_doc': 0, 'status': 1,

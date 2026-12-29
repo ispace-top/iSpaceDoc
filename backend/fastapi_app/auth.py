@@ -71,9 +71,13 @@ def refresh_access_token(refresh_token: str) -> Optional[str]:
     payload = decode_token(refresh_token)
     if not payload or payload.get("type") != "refresh":
         return None
+    user_id = int(payload["sub"])
+    user = get_active_local_user(user_id)
+    if user is None:
+        return None
     return create_access_token(
-        user_id=int(payload["sub"]),
-        username=payload.get("username", ""),
+        user_id=user.id,
+        username=user.username,
     )
 
 
@@ -112,10 +116,26 @@ async def is_token_blacklisted(token: str) -> bool:
 
 class CurrentUser:
     """从 JWT Token 中提取的当前用户信息。"""
-    def __init__(self, user_id: int, username: str = ""):
+    def __init__(self, user_id: int, username: str = "",
+                 is_superuser: bool = False, token: str = ""):
         self.id = user_id
         self.username = username
+        self.is_superuser = bool(is_superuser)
+        self.token = token
         self.is_authenticated = True
+
+
+def get_active_local_user(user_id: int):
+    """同步读取启用状态的本地用户（供线程池/同步路由调用）。"""
+    from .dependencies import _setup_django
+    _setup_django()
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    return (
+        User.objects.filter(pk=user_id, is_active=True)
+        .only("id", "username", "is_superuser")
+        .first()
+    )
 
 
 async def get_current_user(
@@ -137,7 +157,19 @@ async def get_current_user(
     if payload.get("type") != "access":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token 类型错误")
 
-    return CurrentUser(user_id=int(payload["sub"]), username=payload.get("username", ""))
+    user_id = int(payload["sub"])
+    from asgiref.sync import sync_to_async
+
+    user = await sync_to_async(get_active_local_user)(user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="账号不存在或已禁用")
+
+    return CurrentUser(
+        user_id=user.id,
+        username=user.username,
+        is_superuser=user.is_superuser,
+        token=token,
+    )
 
 
 async def get_optional_user(

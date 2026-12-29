@@ -90,11 +90,15 @@ DB_NAME=ispace
 DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
+ELASTIC_PASSWORD=请修改为ES密码
 # 以下为可选配置
 IMAGE_TAG=latest
 APP_PORT=8000
 API_PORT=8001
 EOF
+
+# 也可以交互式生成 .env：会在 config/docker/.env 中自动生成 DB/SECRET/ELASTIC 密码
+# ./deploy.sh init
 
 # 拉取镜像并启动
 docker pull wapedkj/ispace-doc:latest
@@ -111,12 +115,26 @@ DB_NAME=ispace
 DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
+ELASTIC_PASSWORD=请修改为ES密码
 EOF
 
 docker-compose -f docker-compose.yml up -d --build
 ```
 
-### 3.3 服务列表
+### 3.3 首次安装（重要）
+
+容器首次启动时会在日志中输出一次性安装地址：
+
+```bash
+docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup URL"
+# First-time setup URL: /setup/?token=<随机令牌>
+```
+
+访问 `http://<你的域名>:8000/setup/?token=<随机令牌>` 完成安装。
+安装完成后状态写入数据库，**重启/重建容器不会重新开放安装向导**；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
+本地开发未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
+
+### 3.4 服务列表
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
@@ -128,9 +146,9 @@ docker-compose -f docker-compose.yml up -d --build
 | Celery Worker | — | 异步任务 |
 | Celery Beat | — | 定时任务 |
 
-### 3.4 DEBUG 配置
+### 3.5 DEBUG 配置
 
-完整模式使用 `config-docker.ini`，`debug = True`。生产环境应设为 `False`：
+完整模式使用 `config-docker.ini`，默认 `debug = False`。不要在生产环境开启调试：
 
 ```bash
 docker exec -it docker_app_1 vi /app/iSpaceDoc/config/conf/config-docker.ini

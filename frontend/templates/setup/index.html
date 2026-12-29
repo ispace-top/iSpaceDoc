@@ -547,7 +547,7 @@
 
         var resp = await fetch('/api/setup/check/', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+            headers: setupHeaders(),
             body: JSON.stringify({ step: currentStep, data: data })
         });
         var result = await resp.json();
@@ -579,6 +579,21 @@
     function getCsrf() {
         var cookie = document.cookie.match(/csrftoken=([^;]+)/);
         return cookie ? cookie[1] : '';
+    }
+
+    function getSetupToken() {
+        var params = new URLSearchParams(window.location.search);
+        return params.get('token') || '';
+    }
+
+    function setupHeaders() {
+        var headers = {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrf()
+        };
+        var token = getSetupToken();
+        if (token) headers['X-Setup-Token'] = token;
+        return headers;
     }
 
     // 事件绑定
@@ -614,7 +629,7 @@
             data.test_connection = true;
             var resp = await fetch('/api/setup/check/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                headers: setupHeaders(),
                 body: JSON.stringify({ step: 3, data: data })
             });
             var result = await resp.json();
@@ -637,7 +652,7 @@
             try {
                 var resp = await fetch('/api/setup/install/', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                    headers: setupHeaders(),
                     body: JSON.stringify(formData)
                 });
                 var result = await resp.json();

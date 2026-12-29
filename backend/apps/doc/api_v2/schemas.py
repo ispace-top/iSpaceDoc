@@ -20,7 +20,7 @@ class DocumentCreate:
     parent_id: str | None = None
     editor_mode: int = 2
     status: int = 1
-    is_public: bool = True
+    is_public: bool = False
 
 
 @dataclass

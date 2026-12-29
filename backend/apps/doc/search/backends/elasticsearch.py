@@ -57,9 +57,11 @@ INDEX_MAPPING = {
                 "normalizer": "lowercase_normalizer",
             },
             "author_id": {"type": "integer"},
+            "doc_id": {"type": "integer"},
+            "is_public": {"type": "boolean"},
             "tags": {"type": "keyword"},
-            "created_at": {"type": "date", "format": "yyyy-MM-dd HH:mm:ss"},
-            "updated_at": {"type": "date", "format": "yyyy-MM-dd HH:mm:ss"},
+            "created_at": {"type": "date"},
+            "updated_at": {"type": "date"},
             "status": {"type": "keyword"},
             "extra": {"type": "object", "enabled": False},
             "suggest": {
@@ -69,6 +71,25 @@ INDEX_MAPPING = {
         }
     },
 }
+
+
+def _build_index_mapping(use_ik: bool = False) -> dict:
+    """生成索引 mapping。
+
+    use_ik=False（默认）使用 ES 内置 standard 分词器，无需安装插件即可建索引；
+    只有显式配置 use_ik=true 且集群已安装 IK 插件时才使用 ik_max_word/ik_smart。
+    """
+    import copy
+    mapping = copy.deepcopy(INDEX_MAPPING)
+    if not use_ik:
+        analysis = mapping["settings"]["analysis"]
+        mapping["settings"]["analysis"] = {"normalizer": analysis.get("normalizer", {})}
+        props = mapping["mappings"]["properties"]
+        for field in ("title", "content"):
+            props[field].pop("analyzer", None)
+            props[field].pop("search_analyzer", None)
+        props["suggest"]["analyzer"] = "standard"
+    return mapping
 
 
 class ElasticsearchBackend(SearchBackend):
@@ -93,6 +114,7 @@ class ElasticsearchBackend(SearchBackend):
         username: str = None,
         password: str = None,
         verify_certs: bool = True,
+        use_ik: bool = False,
     ):
         try:
             from elasticsearch import Elasticsearch
@@ -102,6 +124,7 @@ class ElasticsearchBackend(SearchBackend):
             )
 
         self._index = index
+        self._use_ik = use_ik
         es_kwargs = {"hosts": hosts.split(",") if "," in hosts else hosts}
         if username and password:
             es_kwargs["basic_auth"] = (username, password)
@@ -113,7 +136,7 @@ class ElasticsearchBackend(SearchBackend):
     def _ensure_index(self) -> None:
         """确保索引存在，不存在则创建。"""
         if not self._client.indices.exists(index=self._index):
-            self._client.indices.create(index=self._index, body=INDEX_MAPPING)
+            self._client.indices.create(index=self._index, body=_build_index_mapping(self._use_ik))
 
     # ---- 索引操作 ----
 
@@ -123,6 +146,8 @@ class ElasticsearchBackend(SearchBackend):
             "content": doc.content,
             "author": doc.author,
             "author_id": doc.author_id,
+            "doc_id": doc.extra.get("doc_id", 0) or 0,
+            "is_public": bool(doc.extra.get("is_public", True)),
             "tags": doc.tags,
             "created_at": doc.created_at,
             "updated_at": doc.updated_at,
@@ -148,6 +173,8 @@ class ElasticsearchBackend(SearchBackend):
                     "content": doc.content,
                     "author": doc.author,
                     "author_id": doc.author_id,
+                    "doc_id": doc.extra.get("doc_id", 0) or 0,
+                    "is_public": bool(doc.extra.get("is_public", True)),
                     "tags": doc.tags,
                     "created_at": doc.created_at,
                     "updated_at": doc.updated_at,
@@ -202,6 +229,20 @@ class ElasticsearchBackend(SearchBackend):
             })
         else:
             body["query"]["bool"]["must"].append({"match_all": {}})
+
+        # 可见性过滤：公开文档 / 自己创建的文档 / 明确授权给该用户的文档
+        if filters and ("viewer_is_superuser" in filters or "viewer_id" in filters):
+            if not filters.get("viewer_is_superuser"):
+                should = [{"term": {"is_public": True}}]
+                viewer_id = filters.get("viewer_id")
+                if viewer_id:
+                    should.append({"term": {"author_id": viewer_id}})
+                granted_ids = filters.get("viewer_doc_ids") or []
+                if granted_ids:
+                    should.append({"terms": {"doc_id": granted_ids}})
+                body["query"]["bool"]["filter"].append({
+                    "bool": {"should": should, "minimum_should_match": 1}
+                })
 
         # 应用过滤条件
         if filters:

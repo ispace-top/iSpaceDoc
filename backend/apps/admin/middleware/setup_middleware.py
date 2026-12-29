@@ -6,14 +6,9 @@
 则重定向到安装引导页面。
 """
 
-import os
-
-from django.conf import settings
-from django.contrib.auth.models import User
 from django.shortcuts import redirect
 
-
-SETUP_MARKER = os.path.join(settings.BASE_DIR, '.ispace_installed')
+from backend.apps.admin.install_state import is_installed
 
 
 class SetupCheckMiddleware:
@@ -32,22 +27,13 @@ class SetupCheckMiddleware:
         if any(path.startswith(p) for p in setup_prefixes):
             return self.get_response(request)
 
-        # 检查安装标记文件
-        if os.path.exists(SETUP_MARKER):
-            return self.get_response(request)
-
-        # 检查数据库是否已存在超管
+        # 安装状态以数据库（已安装标记 / 是否存在超管）为准，兼容旧标记文件。
+        # 容器重建不会丢失数据库，因此不会重新暴露安装向导。
         try:
-            if User.objects.filter(is_superuser=True).exists():
-                # 有超管但无标记文件，创建标记文件
-                try:
-                    with open(SETUP_MARKER, 'w') as f:
-                        f.write('installed')
-                except OSError:
-                    pass
+            if is_installed():
                 return self.get_response(request)
         except Exception:
-            # 数据库可能未迁移，允许重定向
+            # 数据库可能未迁移，交由安装向导处理
             pass
 
         # 未安装，重定向

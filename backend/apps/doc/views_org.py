@@ -359,10 +359,18 @@ def api_org_remove_member(request, node_id):
 @require_POST
 def api_org_set_primary(request, node_id):
     """设置用户的主属部门。"""
-    data = json.loads(request.body)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({'status': False, 'message': '无效的 JSON'}, status=400)
     user_id = data.get('user_id')
     if not user_id:
         return JsonResponse({'status': False, 'message': '请指定用户'})
+    node = OrgNode.objects.filter(pk=node_id).first()
+    if node is None:
+        return JsonResponse({'status': False, 'message': '部门不存在'}, status=404)
+    if str(user_id) != str(request.user.id) and not _check_org_admin(request.user, node):
+        return JsonResponse({'status': False, 'message': '无权设置该部门成员的主属部门'}, status=403)
     if not OrgUser.objects.filter(org_node_id=node_id, user_id=user_id).exists():
         return JsonResponse({'status': False, 'message': '用户不在此部门'})
     OrgUser.objects.filter(user_id=user_id).update(is_primary=False)

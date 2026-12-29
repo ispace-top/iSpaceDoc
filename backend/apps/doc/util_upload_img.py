@@ -9,6 +9,7 @@ from backend.apps.doc.models import Image,ImageGroup,Attachment
 from backend.apps.doc.utils import validate_url
 from backend.apps.doc.storage import get_storage
 from backend.apps.doc.storage.security import generate_storage_key, detect_content_type, validate_content_type
+from backend.apps.doc.outbound import validate_outbound_url, read_response_limited, OutboundURLValidationError
 from backend.apps.doc.util_upload_file import fileSizeFormat as format_size
 from backend.apps.admin.models import SysSetting
 from loguru import logger
@@ -99,16 +100,23 @@ def ice_url_img_upload(url,user):
     header = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
     }
-    r = requests.get(url, headers=header, stream=True)
-    if r.status_code != 200:
-        return {"error":0, "name": {}, "file":{}}
+    try:
+        validate_outbound_url(url)
+        with requests.get(url, headers=header, stream=True, timeout=(5, 15),
+                          allow_redirects=False) as r:
+            if r.status_code != 200:
+                return {"error":0, "name": {}, "file":{}}
 
-    remote_type = r.headers.get("Content-Type", "").split("/")[-1]
-    if remote_type not in settings.ALLOWED_IMG:
-        logger.error("上传了不允许的URL图片：{}".format(url))
+            remote_type = r.headers.get("Content-Type", "").split("/")[-1]
+            if remote_type not in settings.ALLOWED_IMG:
+                logger.error("上传了不允许的URL图片：{}".format(url))
+                return {"error": 0, "name": {}, "file": {}}
+
+            file_content = read_response_limited(r, 20 * 1024 * 1024)
+    except Exception as exc:
+        logger.warning("URL图片上传被拒绝或失败：%s (%s)", url, exc)
         return {"error": 0, "name": {}, "file": {}}
 
-    file_content = r.content
     is_allowed, detected_mime = validate_content_type(file_content, settings.ALLOWED_IMG)
     if not is_allowed:
         logger.error("URL图片内容与声明类型不匹配：{}".format(url))
@@ -269,16 +277,18 @@ def url_img_upload(url,dir_name,user):
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
     }
     try:
-        r = requests.get(url, headers=header, stream=True)
-        if r.status_code != 200:
-            return {'msg': '', 'code': 1, 'data': {}}
+        validate_outbound_url(url)
+        with requests.get(url, headers=header, stream=True, timeout=(5, 15),
+                          allow_redirects=False) as r:
+            if r.status_code != 200:
+                return {'msg': '', 'code': 1, 'data': {}}
 
-        remote_type = r.headers.get("Content-Type", "").split("/")[-1]
-        if remote_type not in settings.ALLOWED_IMG:
-            logger.error("上传了不允许的URL图片：{}".format(url))
-            return {'msg': '', 'code': 1, 'data': {}}
+            remote_type = r.headers.get("Content-Type", "").split("/")[-1]
+            if remote_type not in settings.ALLOWED_IMG:
+                logger.error("上传了不允许的URL图片：{}".format(url))
+                return {'msg': '', 'code': 1, 'data': {}}
 
-        file_content = r.content
+            file_content = read_response_limited(r, 20 * 1024 * 1024)
         is_allowed, detected_mime = validate_content_type(file_content, settings.ALLOWED_IMG)
         if not is_allowed:
             logger.error("URL图片内容与声明类型不匹配：{}".format(url))

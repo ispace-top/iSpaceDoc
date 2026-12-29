@@ -48,6 +48,8 @@
 
 {% block scripts %}
 {% if tag_nodes_list %}
+{{ tag_nodes_list|json_script:"tag-nodes-data" }}
+{{ tag_links_list|json_script:"tag-links-data" }}
 <script>
 document.addEventListener('DOMContentLoaded',function(){
     var chart=echarts.init(document.getElementById('tagChart'));
@@ -57,8 +59,8 @@ document.addEventListener('DOMContentLoaded',function(){
             type:'graph',layout:'force',symbolSize:50,roam:true,
             label:{show:true,fontSize:12},
             force:{repulsion:200,edgeLength:100},
-            data:{{ tag_nodes_list|safe }},
-            links:{{ tag_links_list|safe }},
+            data: JSON.parse(document.getElementById('tag-nodes-data').textContent),
+            links: JSON.parse(document.getElementById('tag-links-data').textContent),
             lineStyle:{color:'var(--ispace-color-border-medium)',curveness:0.3}
         }]
     });

@@ -8,8 +8,10 @@ import os
 
 def _load_guide(name):
     """读取 docs/user-guide/ 下的 .md 文件内容。"""
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__)))), 'docs', 'user-guide', name)
+    path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
+        'docs', 'user-guide', name,
+    )
     if os.path.exists(path):
         with open(path, 'r', encoding='utf-8') as f:
             return f.read()

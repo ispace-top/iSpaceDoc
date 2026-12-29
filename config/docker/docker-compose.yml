@@ -88,7 +88,7 @@ services:
       - media:/app/iSpaceDoc/media
       - log:/app/iSpaceDoc/log
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
 
   # ============================================================
   # FastAPI 独立服务 (Uvicorn)
@@ -107,6 +107,10 @@ services:
       redis:
         condition: service_healthy
     environment:
+      - ISDOC_CONFIG=config-docker.ini
+      - DB_NAME=${DB_NAME:-ispace}
+      - DB_USER=${DB_USER:-ispace}
+      - DB_PASSWORD=${DB_PASSWORD:?请设置 DB_PASSWORD 环境变量}
       - DATABASE_URL=postgresql+asyncpg://${DB_USER:-ispace}:${DB_PASSWORD}@db:5432/${DB_NAME:-ispace}
       - REDIS_URL=redis://redis:6379/0
       - ES_HOSTS=http://elasticsearch:9200
@@ -117,10 +121,9 @@ services:
     volumes:
       - media:/app/iSpaceDoc/media
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8001}:8000"
     command: >
-      sh -c "python manage.py migrate &&
-             uvicorn backend.fastapi_app.main:app --host 0.0.0.0 --port 8000"
+      uvicorn backend.fastapi_app.main:app --host 0.0.0.0 --port 8000
 
   # ============================================================
   # Celery Worker

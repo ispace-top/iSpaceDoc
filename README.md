@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/i%C2%B7Space_Doc-v1.0.0-d4843a?style=flat-square" alt="i·Space Doc v1.0.0v" />
-  <img src="https://img.shields.io/badge/Python-3.9_%7C_3.10_%7C_3.11_%7C_3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Django-4.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
+  <img src="https://img.shields.io/badge/i%C2%B7Space_Doc-v1.0.1-d4843a?style=flat-square" alt="i·Space Doc v1.0.1" />
+  <img src="https://img.shields.io/badge/Python-3.10_%7C_3.11_%7C_3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
   <img src="https://img.shields.io/badge/Docker-Supported-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/License-GPL--3.0-green?style=flat-square" alt="License" />
   <a href="https://github.com/ispace-top/ispace_doc/stargazers"><img src="https://img.shields.io/github/stars/ispace-top/ispace_doc?style=flat-square&color=e8b44c" alt="Stars" /></a>
@@ -29,7 +29,7 @@
 
 ## 📖 简介
 
-**爱思文档**（i·Space Doc）是一款基于 Python Django 4.2 开发的企业级在线文档与知识管理平台，专为中小型团队私有化部署而设计。核心理念借鉴 Linux "一切皆文件"的哲学——**"一切皆文档"**，用统一的文档模型承载知识组织、权限管理和团队协作。
+**爱思文档**（i·Space Doc）是一款基于 Python Django 5.2 开发的企业级在线文档与知识管理平台，专为中小型团队私有化部署而设计。核心理念借鉴 Linux "一切皆文件"的哲学——**"一切皆文档"**，用统一的文档模型承载知识组织、权限管理和团队协作。
 
 > **爱要春风化雨，思必汇流成渊。** 你可以把它看作「私有部署的语雀」或「团队协作的 GitBook」。
 
@@ -120,7 +120,7 @@
 
 ### 环境要求
 
-- **Python** 3.9 ~ 3.12
+- **Python** 3.10 ~ 3.12
 - **数据库** SQLite（默认）/ MySQL 8.0+ / PostgreSQL 14+
 - **可选** Redis（缓存 / Celery 任务队列）
 
@@ -299,5 +299,5 @@ python manage.py sync_ldap                           # 正式同步
 ---
 
 <p align="center">
-  <sub>Made with ❤️ by i·Space Doc Team · <strong>v1.0.0</strong> · 爱要春风化雨，思必汇流成渊</sub>
+  <sub>Made with ❤️ by i·Space Doc Team · <strong>v1.0.1</strong> · 爱要春风化雨，思必汇流成渊</sub>
 </p>

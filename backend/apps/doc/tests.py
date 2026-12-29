@@ -28,9 +28,10 @@ class PermissionServiceTest(TestCase):
         self.user = User.objects.create_user('tester', password='pass')
         self.other = User.objects.create_user('other', password='pass')
         self.superuser = User.objects.create_superuser('admin', password='pass')
-        self.project = Project.objects.create(name='test-proj', role=1, intro='', create_user=self.user)
+        # 文档作者需为第三方用户，否则创建者默认拥有 admin 权限，无法验证授权逻辑
+        self.owner = User.objects.create_user('owner', password='pass')
         self.doc = Doc.objects.create(
-            name='test-doc', top_doc=self.project.pk, create_user=self.user
+            name='test-doc', top_doc=0, create_user=self.owner, is_public=False
         )
 
     # ---- 无权限 ----
@@ -159,8 +160,7 @@ class PermissionServiceTest(TestCase):
     # ---- 公开文档默认 view ----
 
     def test_public_doc_defaults_to_view(self):
-        proj = Project.objects.create(name='public-proj', role=0, intro='', create_user=self.user)
-        doc = Doc.objects.create(name='pub-doc', top_doc=proj.pk, create_user=self.user)
+        doc = Doc.objects.create(name='pub-doc', top_doc=0, create_user=self.user, is_public=True)
         self.assertEqual(
             PermissionService.get_effective_permission(self.other, doc),
             'view'
@@ -222,16 +222,15 @@ class DocServiceTest(TestCase):
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user('writer', password='pass')
-        self.project = Project.objects.create(name='proj', role=1, intro='', create_user=self.user)
         self.doc = Doc.objects.create(
-            name='root', top_doc=self.project.pk, create_user=self.user, sort=1000
+            name='root', top_doc=0, create_user=self.user, sort=1000
         )
         self.child1 = Doc.objects.create(
-            name='child1', top_doc=self.project.pk, create_user=self.user,
+            name='child1', top_doc=0, create_user=self.user,
             parent_doc=self.doc.pk, sort=1000
         )
         self.child2 = Doc.objects.create(
-            name='child2', top_doc=self.project.pk, create_user=self.user,
+            name='child2', top_doc=0, create_user=self.user,
             parent_doc=self.doc.pk, sort=2000
         )
 
@@ -282,7 +281,7 @@ class DocServiceTest(TestCase):
 
     def test_move_to_new_parent(self):
         new_parent = Doc.objects.create(
-            name='new-parent', top_doc=self.project.pk, create_user=self.user
+            name='new-parent', top_doc=0, create_user=self.user
         )
         result = DocService.move(self.child1.id, new_parent.id, 0, self.user)
         self.assertTrue(result['success'])
@@ -324,9 +323,8 @@ class NotificationServiceTest(TestCase):
         self.sender = User.objects.create_user('sender', password='pass')
         self.recipient = User.objects.create_user('recipient', password='pass',
                                                    email='r@test.com')
-        self.project = Project.objects.create(name='proj', role=1, intro='', create_user=self.sender)
         self.doc = Doc.objects.create(
-            name='test-doc', top_doc=self.project.pk, create_user=self.sender
+            name='test-doc', top_doc=0, create_user=self.sender
         )
 
     # ---- 创建通知 ----
@@ -398,7 +396,7 @@ class NotificationServiceTest(TestCase):
 
     def test_upsert_like_creates_new_notification(self):
         doc = Doc.objects.create(
-            name='liked-doc', top_doc=self.project.pk, create_user=self.recipient
+            name='liked-doc', top_doc=0, create_user=self.recipient
         )
         NotificationService._upsert_like_notification(doc, self.sender, True, 1)
         notif = Notification.objects.filter(
@@ -410,7 +408,7 @@ class NotificationServiceTest(TestCase):
 
     def test_upsert_like_aggregates_same_day(self):
         doc = Doc.objects.create(
-            name='liked-doc', top_doc=self.project.pk, create_user=self.recipient
+            name='liked-doc', top_doc=0, create_user=self.recipient
         )
         NotificationService._upsert_like_notification(doc, self.sender, True, 1)
         u2 = User.objects.create_user('liker2', password='pass')
@@ -422,7 +420,7 @@ class NotificationServiceTest(TestCase):
 
     def test_upsert_unlike_deletes_when_zero(self):
         doc = Doc.objects.create(
-            name='liked-doc', top_doc=self.project.pk, create_user=self.recipient
+            name='liked-doc', top_doc=0, create_user=self.recipient
         )
         NotificationService._upsert_like_notification(doc, self.sender, True, 1)
         NotificationService._upsert_like_notification(doc, self.sender, False, 0)

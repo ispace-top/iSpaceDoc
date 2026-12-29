@@ -4,26 +4,50 @@
 import json
 import os
 import random
+import secrets
 import string
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.db import connection, DatabaseError
+from django.http import HttpResponse
 from django.http.response import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from backend.apps.admin.install_state import is_installed as _state_is_installed
+from backend.apps.admin.install_state import mark_installed
 from backend.apps.admin.models import SysConfig, SysSetting
 from backend.apps.admin.utils import enctry
 
 
-SETUP_MARKER = os.path.join(settings.BASE_DIR, '.ispace_installed')
-
-
 def _is_installed():
-    return os.path.exists(SETUP_MARKER)
+    return _state_is_installed()
+
+
+def _provided_setup_token(request, data=None):
+    provided = request.headers.get('X-Setup-Token') or request.GET.get('token') or ''
+    if not provided and isinstance(data, dict):
+        provided = data.get('setup_token') or ''
+    return provided.strip()
+
+
+def _check_setup_token(request, data=None):
+    """配置了 SETUP_TOKEN 时校验一次性安装令牌（常量时间比较）。"""
+    expected = (getattr(settings, 'SETUP_TOKEN', '') or '').strip()
+    if not expected:
+        return True
+    provided = _provided_setup_token(request, data)
+    return secrets.compare_digest(expected, provided)
+
+
+def _token_forbidden():
+    return HttpResponse(
+        '安装令牌无效或缺失，请使用带 ?token=... 的安装链接访问。',
+        status=403, content_type='text/plain; charset=utf-8',
+    )
 
 
 # ========== 前端页面 ==========
@@ -34,7 +58,12 @@ def setup_index(request):
     if _is_installed():
         from django.http import Http404
         raise Http404
-    return render(request, 'setup/index.html', {'step': 1})
+    if not _check_setup_token(request):
+        return _token_forbidden()
+    return render(request, 'setup/index.html', {
+        'step': 1,
+        'setup_token_required': bool(getattr(settings, 'SETUP_TOKEN', '')),
+    })
 
 
 # ========== 步骤校验 API ==========
@@ -50,9 +79,15 @@ def api_setup_check(request):
     }
     """
     if _is_installed():
-        return JsonResponse({'status': False, 'message': '系统已安装'})
+        return JsonResponse({'status': False, 'message': '系统已安装'}, status=403)
 
-    data = json.loads(request.body)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': False, 'message': '无效的请求体'}, status=400)
+    if not _check_setup_token(request, data):
+        return JsonResponse({'status': False, 'message': '安装令牌无效'}, status=403)
+
     step = data.get('step', 0)
     form_data = data.get('data', {})
 
@@ -142,39 +177,46 @@ def api_setup_install(request):
     请求体包含所有5个步骤的数据。
     """
     if _is_installed():
-        return JsonResponse({'status': False, 'message': '系统已安装'})
+        return JsonResponse({'status': False, 'message': '系统已安装'}, status=403)
 
-    data = json.loads(request.body)
-    step1 = data.get('step1', {})
-    step2 = data.get('step2', {})
-    step3 = data.get('step3', {})
-    step4 = data.get('step4', {})
-    step5 = data.get('step5', {})
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': False, 'message': '无效的请求体'}, status=400)
+    if not _check_setup_token(request, data):
+        return JsonResponse({'status': False, 'message': '安装令牌无效'}, status=403)
+
+    step1 = data.get('step1', {}) or {}
+    step2 = data.get('step2', {}) or {}
+    step3 = data.get('step3', {}) or {}
+    step4 = data.get('step4', {}) or {}
+    step5 = data.get('step5', {}) or {}
 
     # 检查必填项
-    if not step2.get('password'):
-        return JsonResponse({'status': False, 'message': '管理员密码不能为空'})
+    username = str(step2.get('username', '')).strip()
+    email = str(step2.get('email', '')).strip()
+    password = str(step2.get('password', '')).strip()
+    password2 = str(step2.get('password2', '')).strip()
+    if not username or not email or not password:
+        return JsonResponse({'status': False, 'message': '管理员账号信息不完整'}, status=400)
+    if password2 and password != password2:
+        return JsonResponse({'status': False, 'message': '两次密码不一致'}, status=400)
+    if len(password) < 6:
+        return JsonResponse({'status': False, 'message': '密码不少于6位'}, status=400)
 
     try:
         # 执行数据库迁移
         call_command('migrate', '--noinput', verbosity=0)
 
-        # 创建超级管理员
-        username = step2['username'].strip()
-        email = step2['email'].strip()
-        password = step2['password'].strip()
-
+        # 已存在任意超级管理员或同名用户时拒绝安装，绝不允许覆盖/提升已有账号
+        if User.objects.filter(is_superuser=True).exists():
+            return JsonResponse({'status': False, 'message': '系统已存在超级管理员，禁止通过安装向导修改账号'}, status=403)
         if User.objects.filter(username__iexact=username).exists():
-            user = User.objects.get(username__iexact=username)
-            user.is_superuser = True
-            user.is_staff = True
-            user.email = email
-            user.set_password(password)
-            user.save()
-        else:
-            User.objects.create_superuser(
-                username=username, email=email, password=password
-            )
+            return JsonResponse({'status': False, 'message': '用户名已存在，请更换管理员用户名'}, status=409)
+
+        User.objects.create_superuser(
+            username=username, email=email, password=password
+        )
 
         # 保存站点配置到 SysConfig
         site_name = step1.get('site_name', '').strip()
@@ -247,15 +289,8 @@ def api_setup_install(request):
         except Exception:
             pass  # 用户指南生成失败不应阻断安装流程
 
-        # 标记安装完成
-        try:
-            with open(SETUP_MARKER, 'w') as f:
-                f.write('installed')
-        except OSError:
-            return JsonResponse({
-                'status': False,
-                'message': '无法写入安装标记文件，请手动创建 .ispace_installed'
-            })
+        # 持久化安装状态（数据库为准，标记文件为兼容缓存）
+        mark_installed()
 
         return JsonResponse({
             'status': True,
@@ -263,6 +298,7 @@ def api_setup_install(request):
             'redirect': '/login/',
         })
 
-    except Exception as e:
-        import traceback
-        return JsonResponse({'status': False, 'message': f'安装失败: {str(e)}'})
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("安装失败")
+        return JsonResponse({'status': False, 'message': '安装失败，请查看服务端日志'}, status=500)

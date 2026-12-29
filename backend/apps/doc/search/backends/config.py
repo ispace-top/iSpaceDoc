@@ -25,7 +25,6 @@ def _import_backend(name: str):
     """延迟导入搜索后端类（仅在需要时才加载对应 SDK）。"""
     _backends = {
         "elasticsearch": ("backend.apps.doc.search.backends.elasticsearch", "ElasticsearchBackend"),
-        "meilisearch": ("backend.apps.doc.search.backends.meilisearch", "MeilisearchBackend"),
     }
     if name not in _backends:
         raise ValueError(f"未知搜索后端: {name}，可用: {', '.join(_backends.keys())}")
@@ -72,6 +71,7 @@ def build_search_backend(backend_name: str = None) -> SearchBackend:
             username=os.environ.get("ES_USERNAME") or parser.get(section, "username", fallback=None),
             password=os.environ.get("ES_PASSWORD") or parser.get(section, "password", fallback=None),
             verify_certs=parser.getboolean(section, "verify_certs", fallback=True),
+            use_ik=parser.getboolean(section, "use_ik", fallback=False),
         )
 
     if backend_name == "meilisearch":
@@ -100,3 +100,9 @@ def reset_search():
     """重置搜索后端单例（测试用）。"""
     global _search_instance
     _search_instance = None
+
+
+def get_configured_backend_name() -> str:
+    """读取 [search] backend 配置值。"""
+    parser = _read_config()
+    return parser.get("search", "backend", fallback="whoosh").strip().lower()

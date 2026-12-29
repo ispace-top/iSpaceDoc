@@ -12,22 +12,19 @@ from .engine import WebHookEvent
 logger = logging.getLogger(__name__)
 
 
-def _get_engine():
-    """延迟获取 WebHook 引擎实例（避免循环导入）。"""
-    from .views import _get_engine as _v_engine
+def _enqueue(event: WebHookEvent, data: dict):
+    """异步投递事件（不在请求线程做 HTTP 请求）。"""
+    from backend.tasks.webhook import enqueue_event
 
-    return _v_engine()
+    enqueue_event(event.value, data)
 
 
 @receiver(post_save, sender="app_doc.Doc")
 def on_doc_save(sender, instance, created, **kwargs):
-    """文档保存时触发 WebHook。"""
-    if instance.status not in (0, 1):
+    """文档保存时触发的 WebHook 事件（仅入队，不阻塞请求）。"""
+    if instance.status not in (0, 1) and not instance.is_deleted:
         return
 
-    from django.utils import timezone
-
-    engine = _get_engine()
     data = {
         "id": instance.id,
         "name": instance.name,
@@ -36,12 +33,12 @@ def on_doc_save(sender, instance, created, **kwargs):
         "modify_time": instance.modify_time.isoformat() if instance.modify_time else "",
     }
 
-    if created:
-        engine.dispatch(WebHookEvent.DOC_CREATED, data)
-    elif instance.status == 1:
-        engine.dispatch(WebHookEvent.DOC_PUBLISHED, data)
+    if instance.is_deleted:
+        _enqueue(WebHookEvent.DOC_DELETED, data)
+    elif created:
+        _enqueue(WebHookEvent.DOC_CREATED, data)
     else:
-        engine.dispatch(WebHookEvent.DOC_UPDATED, data)
+        _enqueue(WebHookEvent.DOC_UPDATED, data)
 
 
 @receiver(post_save, sender="app_doc.DocComment")
@@ -50,11 +47,10 @@ def on_comment_save(sender, instance, created, **kwargs):
     if not created:
         return
 
-    engine = _get_engine()
     data = {
         "id": instance.id,
         "doc_id": instance.doc_id,
         "author": instance.user.username if instance.user else "",
         "content": instance.content[:200] if instance.content else "",
     }
-    engine.dispatch(WebHookEvent.COMMENT_CREATED, data)
+    _enqueue(WebHookEvent.COMMENT_CREATED, data)

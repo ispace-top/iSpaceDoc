@@ -15,6 +15,7 @@ urlpatterns = [
     path('comments/inline/<int:comment_id>/delete/', views.delete_inline_comment, name='delete_inline_comment'),  # 删除划词评论
     #################文档相关
     path('documents/<int:doc_id>/', views.doc_id, name="doc_id"),  # 文档浏览页(通过文档ID)
+    path('documents/<int:doc_id>/unlock/', views.unlock_document, name='unlock_doc'),  # 验证文档访问密码
     path('documents/create/', views.create_new_document, name="create_doc"),  # 新建文档
     path('documents/<int:doc_id>/edit/', views.edit_existing_document, name="modify_doc"),  # 修改文档
     path('documents/delete/',views.remove_document,name="del_doc"), # 删除文档

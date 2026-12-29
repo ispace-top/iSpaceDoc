@@ -13,11 +13,27 @@ from django.utils import timezone
 from backend.apps.doc.search.backends.base import SearchResult
 from backend.apps.doc.search.backends.config import get_search
 from backend.apps.doc.search.suggest import suggest as do_suggest
+from backend.apps.doc.services import get_granted_doc_ids
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_PAGE_SIZE = 10
 MAX_PAGE_SIZE = 100
+
+
+def _visibility_filters(user) -> dict:
+    """构造传给搜索后端的可见性过滤条件。
+
+    - 超管：不做可见性限制；
+    - 普通用户：公开文档 + 自己创建的文档 + 被直接/分组/组织授权的文档。
+    """
+    if user.is_superuser:
+        return {"viewer_is_superuser": True, "viewer_id": user.id}
+    return {
+        "viewer_is_superuser": False,
+        "viewer_id": user.id,
+        "viewer_doc_ids": get_granted_doc_ids(user),
+    }
 
 
 @login_required
@@ -61,6 +77,7 @@ def search_api(request):
 
     status = request.GET.get("status", "published").strip()
     filters["status"] = status
+    filters.update(_visibility_filters(request.user))
 
     sort = request.GET.get("sort", "relevance").strip()
     highlight = request.GET.get("highlight", "true").lower() != "false"
@@ -88,7 +105,7 @@ def search_api(request):
 
     if with_suggest and result.total < 5:
         try:
-            s = do_suggest(query, limit=5)
+            s = do_suggest(query, limit=5, filters=filters)
             resp["suggestions"] = s
         except Exception:
             pass
@@ -111,7 +128,9 @@ def suggest_api(request):
     limit = _parse_int(request.GET.get("limit", "5"), min_val=1, max_val=20)
 
     try:
-        suggestions = do_suggest(prefix, limit=limit)
+        suggestion_filters = {"status": "published"}
+        suggestion_filters.update(_visibility_filters(request.user))
+        suggestions = do_suggest(prefix, limit=limit, filters=suggestion_filters)
     except Exception:
         return JsonResponse({"suggestions": []})
 
@@ -167,19 +186,26 @@ def related_docs_api(request, doc_id: int):
 
     try:
         from backend.apps.doc.models import Doc
+        from backend.apps.doc.services import PermissionService
         doc = Doc.objects.filter(pk=doc_id, is_deleted=False).first()
         if not doc:
+            return JsonResponse({"error": "文档不存在"}, status=404)
+        if not request.user.is_superuser and PermissionService.get_effective_permission(
+            request.user, doc
+        ) is None and doc.create_user_id != request.user.id:
             return JsonResponse({"error": "文档不存在"}, status=404)
 
         tags = list(doc.doctag_set.values_list("tag__name", flat=True))
         search = get_search()
+        related_filters = _visibility_filters(request.user)
 
         if tags:
+            related_filters["tags"] = tags
             result = search.search(
                 query="",
                 page=1,
                 page_size=limit + 1,
-                filters={"tags": tags},
+                filters=related_filters,
                 sort="relevance",
             )
         else:
@@ -187,6 +213,7 @@ def related_docs_api(request, doc_id: int):
                 query=doc.name[:100],
                 page=1,
                 page_size=limit + 1,
+                filters=related_filters,
                 sort="relevance",
             )
 
