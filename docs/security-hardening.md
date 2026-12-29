@@ -63,7 +63,7 @@
 
 | 变量 / 配置 | 默认 | 说明 |
 |---|---|---|
-| `ISDOC_SETUP_TOKEN` / `[site] setup_token` | 空 | 非空时安装向导必须携带 `?token=` 或 `X-Setup-Token`。Docker entrypoint 未设置时自动生成到 `data/.setup_token` 并打印 URL |
+| `ISDOC_SETUP_TOKEN` / `[site] setup_token` | 空 | 非空时安装向导必须携带 `?token=` 或 `X-Setup-Token`。Docker entrypoint 未设置时自动生成到 `data/.setup_token` 并打印 URL；`off` 表示关闭（仅本机/可信内网）；轻量 Compose 默认 `off` 且只绑定 `127.0.0.1`，全栈模式默认自动生成令牌 |
 | `ISDOC_ALLOW_PRIVATE_OUTBOUND` | false | 设为 true 才允许 WebHook / URL 图片抓取访问内网地址（仅在可信内网集成时开启） |
 | `ISDOC_SEARCH_INDEX_ASYNC` / `[search] index_async` | false | true 时索引更新交给 Celery；未配置 Redis/Celery 时保持同步 |
 | `[search.elasticsearch] use_ik` | false | true 需要 ES 已安装 IK 插件；默认 standard 分词器可直接建索引 |

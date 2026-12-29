@@ -20,12 +20,15 @@ services:
     environment:
       - ISDOC_CONFIG=config-lite.ini
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      # 轻量模式面向本机快速体验：默认关闭安装令牌并要求仅绑定 127.0.0.1。
+      # 如需对局域网/公网开放，请设置 ISDOC_SETUP_TOKEN=<随机令牌> 并修改 ports 绑定。
+      - ISDOC_SETUP_TOKEN=${ISDOC_SETUP_TOKEN:-off}
     volumes:
       - ispace_data:/app/iSpaceDoc/data            # SQLite 数据库文件
       - ispace_media:/app/iSpaceDoc/media         # 上传文件
       - ispace_index:/app/iSpaceDoc/whoosh_index  # 搜索索引
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
 volumes:
   ispace_data:

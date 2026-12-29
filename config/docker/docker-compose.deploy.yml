@@ -78,6 +78,7 @@ services:
       - DB_USER=${DB_USER:-ispace}
       - DB_PASSWORD=${DB_PASSWORD:?请设置 DB_PASSWORD 环境变量}
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      - ISDOC_SETUP_TOKEN=${ISDOC_SETUP_TOKEN:-}
       - DATABASE_URL=postgresql+asyncpg://${DB_USER:-ispace}:${DB_PASSWORD}@db:5432/${DB_NAME:-ispace}
       - REDIS_URL=redis://redis:6379/0
       - ES_HOSTS=http://elasticsearch:9200

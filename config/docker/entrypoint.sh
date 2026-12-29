@@ -40,16 +40,28 @@ if [ -z "${SECRET_KEY:-}" ]; then
 fi
 
 # 生成/加载安装引导令牌（仅首次安装需要；已安装后由数据库中的安装状态拦截）
-if [ -z "${ISDOC_SETUP_TOKEN:-}" ]; then
-    SETUP_TOKEN_FILE="/app/iSpaceDoc/data/.setup_token"
-    if [ ! -s "$SETUP_TOKEN_FILE" ]; then
-        (umask 077; python -c "import secrets; print(secrets.token_urlsafe(24))" > "$SETUP_TOKEN_FILE")
-    fi
-    ISDOC_SETUP_TOKEN="$(cat "$SETUP_TOKEN_FILE")"
-    export ISDOC_SETUP_TOKEN
-    echo "Setup token saved to ${SETUP_TOKEN_FILE}"
-    echo "First-time setup URL: /setup/?token=${ISDOC_SETUP_TOKEN}"
-fi
+_SETUP_TOKEN_RAW="${ISDOC_SETUP_TOKEN:-}"
+case "$_SETUP_TOKEN_RAW" in
+    off|Off|OFF|false|False|0|disabled|disable|none)
+        # 显式关闭：仅适用于本机/可信内网的快速体验部署（如 lite compose 仅绑定 127.0.0.1）
+        unset ISDOC_SETUP_TOKEN
+        echo "WARNING: setup token disabled by ISDOC_SETUP_TOKEN=${_SETUP_TOKEN_RAW}; do NOT expose this instance to untrusted networks before installation completes."
+        ;;
+    "")
+        SETUP_TOKEN_FILE="/app/iSpaceDoc/data/.setup_token"
+        if [ ! -s "$SETUP_TOKEN_FILE" ]; then
+            (umask 077; python -c "import secrets; print(secrets.token_urlsafe(24))" > "$SETUP_TOKEN_FILE")
+        fi
+        ISDOC_SETUP_TOKEN="$(cat "$SETUP_TOKEN_FILE")"
+        export ISDOC_SETUP_TOKEN
+        echo "Setup token saved to ${SETUP_TOKEN_FILE}"
+        echo "First-time setup URL: /setup/?token=${ISDOC_SETUP_TOKEN}"
+        ;;
+    *)
+        export ISDOC_SETUP_TOKEN
+        echo "Using custom setup token from ISDOC_SETUP_TOKEN environment variable."
+        ;;
+esac
 
 # 仅主应用（uwsgi）执行数据库迁移，避免多个容器并发迁移竞争；
 # 其他服务（celery）应等待 app 完成迁移。可显式设置 RUN_MIGRATIONS=1 强制迁移。

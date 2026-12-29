@@ -53,6 +53,11 @@ docker run -d \
   wapedkj/ispace-doc:latest
 ```
 
+> **首次安装令牌**：轻量 Compose 默认 `ISDOC_SETUP_TOKEN=off` 且只绑定 `127.0.0.1:8000`，适用于本机个人快速体验，直接打开
+> `http://127.0.0.1:8000/` 按向导安装即可。若使用 `docker run` 或对局域网/公网开放端口，请使用自动生成令牌
+> （查看 `docker logs <容器> | grep "First-time setup URL"`）或显式设置 `-e ISDOC_SETUP_TOKEN=<随机令牌>`；
+> 不要在未设置令牌的情况下把首次安装实例暴露到不可信网络。
+
 ### 2.2 数据持久化
 
 | 宿主机路径 | 容器内路径 | 内容 |
@@ -135,6 +140,7 @@ docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup UR
 
 访问 `http://<你的域名>:8000/setup/?token=<随机令牌>` 完成安装。
 如果已经打开 `/setup/` 但未携带令牌，页面第 1 步会提供「安装令牌」输入框，直接粘贴容器日志里的令牌即可。
+全栈模式默认 `ISDOC_SETUP_TOKEN` 留空 → 自动生成令牌；可在 `.env` 中设置自定义令牌，或显式设为 `off` 关闭（仅建议可信内网/本机使用，并同步限制端口绑定）。
 安装完成后状态写入数据库，**重启/重建容器不会重新开放安装向导**；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
 本地开发未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
 
