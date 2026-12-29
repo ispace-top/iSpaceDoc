@@ -226,7 +226,7 @@ cat ~/ispacedoc/data/.setup_token
 
 **自定义令牌与关闭令牌**
 
-- 默认留空即自动生成。如需固定令牌，可在 `.env` 中设置 `ISDOC_SETUP_TOKEN=<自己的随机字符串>`（`docker run` 使用 `-e ISDOC_SETUP_TOKEN=...`）。
+- 默认留空即自动生成。如需固定令牌，可在 `config/docker/.env`（与 Compose 文件同目录）设置 `ISDOC_SETUP_TOKEN=<自己的随机字符串>`（`docker run` 使用 `-e ISDOC_SETUP_TOKEN=...`）。
 - `ISDOC_SETUP_TOKEN=off` 可显式关闭令牌校验，**仅建议本机或严格隔离的可信内网使用**，并同时限制端口仅监听内网/回环地址；不要把关闭令牌的首次安装实例暴露到公网。
 
 ### 性能对比

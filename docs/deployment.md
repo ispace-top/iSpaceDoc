@@ -104,7 +104,7 @@ cat ~/ispacedoc/data/.setup_token
 
 - 安装状态写入数据库，完成后 `/setup/` 返回 404，重启或重建容器不会重新开放安装向导；令牌随即失效。
 - 如果提示「安装令牌无效或缺失」，请重新执行上面的日志命令，确认复制的是当前容器输出的令牌。
-- 如需固定令牌，可在 `.env` 设置 `ISDOC_SETUP_TOKEN=<随机字符串>`（`docker run` 用 `-e ISDOC_SETUP_TOKEN=...`）。
+- 如需固定令牌，可在 `config/docker/.env`（与 Compose 文件同目录）设置 `ISDOC_SETUP_TOKEN=<随机字符串>`（`docker run` 用 `-e ISDOC_SETUP_TOKEN=...`）。
 - `ISDOC_SETUP_TOKEN=off` 可显式关闭令牌校验并打印安全警告，**仅建议本机或严格隔离的可信内网使用**，
   同时应把端口限制在回环/内网地址；不要把关闭令牌的首次安装实例暴露到公网。
 
