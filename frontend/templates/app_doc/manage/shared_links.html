@@ -140,7 +140,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function getCSRF() { return document.querySelector('[name=csrfmiddlewaretoken]').value; }
 
 // --- Open Create Share Modal ---

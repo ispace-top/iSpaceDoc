@@ -455,7 +455,7 @@
 {% endblock %}
 
 {% block inline_bootstrap %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     let currentStep = 1;
     let formData = {};

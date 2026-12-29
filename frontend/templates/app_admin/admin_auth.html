@@ -141,7 +141,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 // ---- Provider edit field definitions ----
 var AUTH_FIELDS = {
     oidc: [

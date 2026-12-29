@@ -69,10 +69,10 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'docdiff/codemirror.js' %}?version={{ isdoc_version }}"></script>
-<script src="{% static 'docdiff/diff_match_patch.js' %}?version={{ isdoc_version }}"></script>
-<script src="{% static 'docdiff/merge.js' %}?version={{ isdoc_version }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'docdiff/codemirror.js' %}?version={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'docdiff/diff_match_patch.js' %}?version={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'docdiff/merge.js' %}?version={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded',function(){
     var target=document.getElementById('diffView');
     var mv=new CodeMirror.MergeView(target,{

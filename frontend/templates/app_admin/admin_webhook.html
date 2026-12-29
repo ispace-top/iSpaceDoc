@@ -122,8 +122,8 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'layui/layui.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'layui/layui.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
 var _formLayerIndex = null;
 var _eventTypes = [];
 var _configs = [];

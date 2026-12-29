@@ -86,8 +86,8 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'qrcodejs/qrcode.min.js' %}?version={{ isdoc_version }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'qrcodejs/qrcode.min.js' %}?version={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 

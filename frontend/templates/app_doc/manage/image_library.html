@@ -112,8 +112,8 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'viewerjs/viewer.min.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'viewerjs/viewer.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
 function getCSRF() { return document.querySelector('[name=csrfmiddlewaretoken]').value; }
 
 // --- Image Search ---

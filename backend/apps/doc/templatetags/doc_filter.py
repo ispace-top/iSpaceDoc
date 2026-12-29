@@ -6,7 +6,10 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.html import strip_tags
 from backend.apps.doc.models import Doc
 import re
+import os
+import json
 import markdown
+from django.conf import settings
 
 register = template.Library()
 
@@ -139,3 +142,36 @@ def remove_doc_tag(doc):
         result = doc.pre_content[:300]
     result = result.replace("&nbsp;",'')
     return result
+
+# ---------------------------------------------------------------
+# 前端构建产物解析（npm run build:frontend 生成 manifest.json）
+# ---------------------------------------------------------------
+_FRONTEND_MANIFEST = {'path': None, 'mtime': None, 'data': {}}
+
+
+def _load_frontend_manifest():
+    manifest_path = os.path.join(
+        settings.BASE_DIR, 'frontend', 'static', 'dist', 'manifest.json'
+    )
+    try:
+        mtime = os.path.getmtime(manifest_path)
+    except OSError:
+        return {}
+    cache = _FRONTEND_MANIFEST
+    if cache['path'] == manifest_path and cache['mtime'] == mtime:
+        return cache['data']
+    try:
+        with open(manifest_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    cache.update(path=manifest_path, mtime=mtime, data=data)
+    return data
+
+
+@register.simple_tag(name='built_static')
+def built_static(asset_path):
+    """返回构建后的带哈希静态资源 URL；未构建时回退到原始路径。"""
+    manifest = _load_frontend_manifest()
+    mapped = manifest.get(asset_path, asset_path)
+    return "{}{}".format(settings.STATIC_URL.rstrip('/') + '/', str(mapped).lstrip('/'))

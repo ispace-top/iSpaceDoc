@@ -34,7 +34,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function copyShareLink() {
     var url = window.location.href;
     if (navigator.clipboard && navigator.clipboard.writeText) {

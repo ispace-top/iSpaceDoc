@@ -1,6 +1,6 @@
 <!-- Vditor编辑器 -->
 {% load static %}
-<script>    
+<script nonce="{{ csp_nonce }}">
     //初始化vditor编辑器
     if (typeof Vditor === 'undefined') {
         layer.closeAll('loading');

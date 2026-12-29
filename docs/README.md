@@ -2,7 +2,7 @@
 
 本目录既是当前使用文档入口，也保留了一些历史过程文档：
 
-- 当前有效：`deployment.md`（部署）、`security-hardening.md`（安全加固与升级）、`user-guide/`、`auth/`。
+- 当前有效：`deployment.md`（部署）、`security-hardening.md`（安全加固与升级）、`frontend-build.md`（前端构建与 CSP nonce）、`user-guide/`、`auth/`。
 - 历史归档（写于 v0.9.0-dev 阶段，部分结论已不再适用，请勿作为当前实现依据）：
   - `RD代码复审报告.md`
   - `产品与UI设计复审报告.md`

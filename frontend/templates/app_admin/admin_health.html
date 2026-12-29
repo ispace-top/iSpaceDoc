@@ -826,7 +826,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var STATUS_LABELS = {
         'ok': '{% trans "正常" %}',

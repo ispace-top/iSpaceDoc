@@ -116,7 +116,7 @@
 }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var MINDMAP_API = '/api/drawing/mindmap/' + window._docId + '/';
     var CSRF_TOKEN = window.__ISPACEDOC__ && window.__ISPACEDOC__.csrfToken;

@@ -1,4 +1,5 @@
 {% load static %}{% load i18n %}
+{% load doc_filter %}
 {# Inline editor for doc.html — toggled by view/edit mode CSS #}
 <style>
 /* ---- Reset for Luckysheet (library relies on content-box & 12px base) ---- */
@@ -322,7 +323,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // ---- Inline Editor Engine ----
 window._inlineEditor = null;
 window._inlineEditorMode = {{ editor_mode|default:0 }};
@@ -491,7 +492,7 @@ function initInlineEditor(editorMode, isCreate) {
 
 function initVditor(container) {
     _loadCSS('{% static "vditor/dist/index.css" %}?' + (window._isdocVersion || ''))
-    .then(function() { return _loadCSS('{% static "css/theme/vditor-fixes.css" %}?' + (window._isdocVersion || '')); })
+    .then(function() { return _loadCSS('{% built_static "css/theme/vditor-fixes.css" %}?' + (window._isdocVersion || '')); })
     .then(function() { return _loadScript('{% static "vditor/dist/index.min.js" %}?' + (window._isdocVersion || '')); })
     .then(function() {
         if (typeof Vditor === 'undefined') { _editorFallback('Vditor'); return; }

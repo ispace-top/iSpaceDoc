@@ -777,34 +777,34 @@
                 <div class="settings-form-row">
                     <label class="settings-form-label">统计代码</label>
                     <div class="settings-form-control">
-                        <textarea name="static_code" placeholder="第三方统计工具代码，可包含<script>标签" class="ispace-form-textarea" rows="3">{{static_code}}</textarea>
+                        <textarea name="static_code" placeholder="第三方统计工具代码，可包含<script nonce="{{ csp_nonce }}">标签" class="ispace-form-textarea" rows="3">{{static_code}}</textarea>
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">广告位 ①</label>
                     <div class="settings-form-control">
-                        <textarea name="ad_code" placeholder="文档正文上方广告位，可包含<script>标签" class="ispace-form-textarea" rows="3">{{ad_code}}</textarea>
+                        <textarea name="ad_code" placeholder="文档正文上方广告位，可包含<script nonce="{{ csp_nonce }}">标签" class="ispace-form-textarea" rows="3">{{ad_code}}</textarea>
                         <span class="settings-form-hint">位于文档正文上方</span>
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">广告位 ②</label>
                     <div class="settings-form-control">
-                        <textarea name="ad_code_2" placeholder="文档下方广告位，可包含<script>标签" class="ispace-form-textarea" rows="3">{{ad_code_2}}</textarea>
+                        <textarea name="ad_code_2" placeholder="文档下方广告位，可包含<script nonce="{{ csp_nonce }}">标签" class="ispace-form-textarea" rows="3">{{ad_code_2}}</textarea>
                         <span class="settings-form-hint">位于文档下方、分享按钮上方</span>
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">广告位 ③</label>
                     <div class="settings-form-control">
-                        <textarea name="ad_code_3" placeholder="左侧目录栏下方广告位，可包含<script>标签" class="ispace-form-textarea" rows="3">{{ad_code_3}}</textarea>
+                        <textarea name="ad_code_3" placeholder="左侧目录栏下方广告位，可包含<script nonce="{{ csp_nonce }}">标签" class="ispace-form-textarea" rows="3">{{ad_code_3}}</textarea>
                         <span class="settings-form-hint">位于文档左侧目录栏下方</span>
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">广告位 ④</label>
                     <div class="settings-form-control">
-                        <textarea name="ad_code_4" placeholder="左侧目录栏上方广告位，可包含<script>标签" class="ispace-form-textarea" rows="3">{{ad_code_4}}</textarea>
+                        <textarea name="ad_code_4" placeholder="左侧目录栏上方广告位，可包含<script nonce="{{ csp_nonce }}">标签" class="ispace-form-textarea" rows="3">{{ad_code_4}}</textarea>
                         <span class="settings-form-hint">位于文档左侧目录栏上方</span>
                     </div>
                 </div>
@@ -1159,9 +1159,9 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'jquery/3.5.0/jquery.min.js' %}"></script>
-<script src="{% static '/tags-input/tagsinput.js' %}?version={{isdoc_version}}" type="text/javascript" charset="utf-8"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'jquery/3.5.0/jquery.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static '/tags-input/tagsinput.js' %}?version={{isdoc_version}}" type="text/javascript" charset="utf-8"></script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
 

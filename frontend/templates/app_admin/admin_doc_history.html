@@ -70,7 +70,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
     function getPageSize() {

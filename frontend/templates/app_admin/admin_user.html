@@ -95,7 +95,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const API_URL = "{% url 'api_admin_users' %}";
     const PROFILE_URL = "{% url 'user_profile' %}";

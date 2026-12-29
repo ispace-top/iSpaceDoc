@@ -73,7 +73,7 @@
 {% endblock %}
 
 {% block custom_script %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function applyTimeFilter(range) {
     var params = new URLSearchParams(window.location.search);
     params.set('d_range', range);

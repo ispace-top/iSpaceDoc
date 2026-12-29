@@ -82,3 +82,8 @@ def sidebar_tree(request):
         cache.set(cache_key, tree, _SIDEBAR_CACHE_TTL)
 
     return {'sidebar_tree': tree, 'is_spa_request': is_spa_request}
+
+
+def csp_nonce(request):
+    """向模板暴露每次请求的 CSP nonce（由 SecurityHeadersMiddleware 生成）。"""
+    return {'csp_nonce': getattr(request, 'csp_nonce', '')}

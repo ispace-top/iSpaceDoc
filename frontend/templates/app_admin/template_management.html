@@ -71,7 +71,7 @@
 {% csrf_token %}
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
     (function() {
         var params = new URLSearchParams(window.location.search);
         var currentPageSize = params.get('page_size') || '10';

@@ -57,11 +57,11 @@
 </style>
 
 <!-- Load Excalidraw from CDN -->
-<script src="https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw.production.min.js"></script>
-<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw.production.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var EXCALIDRAW_API = '/api/drawing/excalidraw/' + window._docId + '/';
     var CSRF_TOKEN = window.__ISPACEDOC__ && window.__ISPACEDOC__.csrfToken;

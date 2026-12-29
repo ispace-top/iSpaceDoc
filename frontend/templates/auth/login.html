@@ -47,7 +47,7 @@
 
 {% block scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var form = document.querySelector('.ispace-auth-form');
     if (!form) return;
@@ -192,7 +192,7 @@
 {% endblock %}
 
 {% block core_scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var container = document.getElementById('oauth-buttons');
     var list = document.getElementById('oauth-list');

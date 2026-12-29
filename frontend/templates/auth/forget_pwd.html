@@ -48,7 +48,7 @@
 
 {% block scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var form = document.querySelector('.ispace-auth-form');
     if (!form) return;

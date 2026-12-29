@@ -71,7 +71,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function loadChannels() {
     fetch('{% url "api_admin_notification_channels" %}')
         .then(function(r) { return r.json(); })

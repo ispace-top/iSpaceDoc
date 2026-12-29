@@ -15,6 +15,19 @@ class SecurityMiddlewareTests(TestCase):
         self.assertEqual(resp['Referrer-Policy'], 'same-origin')
         self.assertIn("frame-ancestors 'self'", resp['Content-Security-Policy'])
         self.assertIn("object-src 'none'", resp['Content-Security-Policy'])
+        self.assertIn("script-src-attr 'unsafe-inline'", resp['Content-Security-Policy'])
+
+    def test_csp_nonce_matches_inline_scripts(self):
+        import re
+        resp = self.client.get('/login/')
+        csp = resp['Content-Security-Policy']
+        m = re.search(r"script-src 'self' 'nonce-([^']+)'", csp)
+        self.assertIsNotNone(m, csp)
+        nonce = m.group(1)
+        body = resp.content.decode('utf-8')
+        self.assertIn(f'nonce="{nonce}"', body)
+        # script-src 中不再允许 unsafe-inline（内联事件单独由 script-src-attr 控制）
+        self.assertNotIn("script-src 'self' 'unsafe-inline'", csp)
 
     def test_cross_origin_write_rejected_even_if_csrf_exempt(self):
         self.client.force_login(self.user)
