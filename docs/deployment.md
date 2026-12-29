@@ -15,10 +15,15 @@
 ```bash
 cd iSpaceDoc
 pip install -r requirements.txt
+npm ci                           # 可选：安装前端构建依赖（需要 Node 18+）
+npm run build:frontend           # 可选：构建压缩/哈希后的 JS/CSS 与 manifest
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
+
+> 未执行 `npm run build:frontend` 时，模板会自动回退到原始静态文件路径，不影响开发运行。
+> Docker 构建会自动执行前端构建阶段，无需手动操作。
 
 访问 `http://127.0.0.1:8000`。
 

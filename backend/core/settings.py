@@ -174,6 +174,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'backend.apps.admin.context_processors.sys_setting', # 自定义系统设置上下文渲染
                 'backend.apps.doc.context_processors.sidebar_tree', # 全局侧边栏文档树
+                'backend.apps.doc.context_processors.csp_nonce', # CSP nonce
             ],
             'libraries': { # 自定义的模板标签
                 'doc_filter' : 'backend.apps.doc.templatetags.doc_filter',
@@ -387,7 +388,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 # 安全响应头 CSP（设 ISDOC_CSP=off 可关闭；默认允许内联脚本/样式以兼容现有模板）
 _CSP_DEFAULT = (
     "default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; "
-    "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+    "style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-{nonce}' 'unsafe-eval'; "
+    "script-src-attr 'unsafe-inline'; "
     "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: http: https:; "
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 )

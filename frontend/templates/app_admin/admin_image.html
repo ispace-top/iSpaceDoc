@@ -139,9 +139,9 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'xm-select/dist/xm-select.js' %}"></script>
-<script src="{% static 'viewerjs/viewer.min.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'xm-select/dist/xm-select.js' %}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'viewerjs/viewer.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const API_URL = "{% url 'api_admin_imgs' %}";
     const USER_LIST_URL = "{% url 'api_usergroups_userlist' %}";

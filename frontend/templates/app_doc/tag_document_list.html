@@ -4,7 +4,7 @@
 {% block title %}{{ tag.name }} - {% trans "标签文档" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
 
 {% block head_extra %}
-<script src="{% static 'js/echarts/echarts.min.js' %}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/echarts/echarts.min.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -50,7 +50,7 @@
 {% if tag_nodes_list %}
 {{ tag_nodes_list|json_script:"tag-nodes-data" }}
 {{ tag_links_list|json_script:"tag-links-data" }}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded',function(){
     var chart=echarts.init(document.getElementById('tagChart'));
     chart.setOption({

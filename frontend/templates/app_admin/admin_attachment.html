@@ -121,8 +121,8 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'xm-select/dist/xm-select.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% static 'xm-select/dist/xm-select.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const API_URL = "{% url 'api_admin_attachments' %}";
     const USER_LIST_URL = "{% url 'api_usergroups_userlist' %}";

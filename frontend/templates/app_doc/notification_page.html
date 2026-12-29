@@ -102,7 +102,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function(){
     var page = 1;
     var loading = false;

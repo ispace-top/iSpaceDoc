@@ -1,4 +1,7 @@
 """文档应用中间件。"""
+import base64
+import os
+
 from django.conf import settings
 from django.http import JsonResponse
 
@@ -8,7 +11,8 @@ DEFAULT_CSP = (
     "img-src 'self' data: blob: http: https:; "
     "media-src 'self' blob: http: https:; "
     "style-src 'self' 'unsafe-inline'; "
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+    "script-src 'self' 'nonce-{nonce}' 'unsafe-eval'; "
+    "script-src-attr 'unsafe-inline'; "
     "font-src 'self' data:; "
     "connect-src 'self'; "
     "frame-src 'self' blob: http: https:; "
@@ -20,12 +24,17 @@ DEFAULT_CSP = (
 
 
 class SecurityHeadersMiddleware:
-    """补充基础安全响应头；CSP 可通过 ISDOC_CSP 环境变量覆盖（设为 off 关闭）。"""
+    """补充基础安全响应头，并为每次请求生成 CSP nonce。
+
+    CSP 可通过 ISDOC_CSP 环境变量覆盖（设为 off 关闭）；{nonce} 会被替换为本次请求随机值。
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        nonce = base64.b64encode(os.urandom(16)).decode('ascii')
+        request.csp_nonce = nonce
         response = self.get_response(request)
         try:
             if not response.has_header('X-Content-Type-Options'):
@@ -40,7 +49,7 @@ class SecurityHeadersMiddleware:
             if csp == '__off__':
                 csp = ''
             if csp and not response.has_header('Content-Security-Policy'):
-                response['Content-Security-Policy'] = csp
+                response['Content-Security-Policy'] = csp.replace('{nonce}', nonce)
         except Exception:
             pass
         return response

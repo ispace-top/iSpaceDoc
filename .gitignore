@@ -74,6 +74,7 @@ data/
 *.tmp
 *.temp
 node_modules/
+frontend/static/dist/
 frontend/node_modules/
 .claude/
 CLAUDE.md

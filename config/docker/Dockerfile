@@ -1,3 +1,13 @@
+# Stage 0: Frontend build (esbuild minify + content hash + manifest)
+FROM node:24-alpine AS frontend-builder
+
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY scripts/build-frontend.mjs ./scripts/
+COPY frontend/static ./frontend/static
+RUN node scripts/build-frontend.mjs
+
 # Stage 1: Build stage
 FROM python:3.11-alpine AS builder
 
@@ -47,6 +57,8 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 
 # 复制应用代码
 COPY . /app/iSpaceDoc/
+# 复制前端构建产物（带哈希的压缩 JS/CSS + manifest.json）
+COPY --from=frontend-builder /build/frontend/static/dist /app/iSpaceDoc/frontend/static/dist
 WORKDIR /app/iSpaceDoc
 
 # 备份配置模板（用于首次部署时初始化持久化卷）

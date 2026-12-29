@@ -60,7 +60,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 

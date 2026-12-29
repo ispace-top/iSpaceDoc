@@ -115,7 +115,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function getCSRF() {
     var el = document.querySelector('[name=csrfmiddlewaretoken]');
     return el ? el.value : '';

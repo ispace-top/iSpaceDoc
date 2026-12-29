@@ -11,7 +11,7 @@
     {% endif %}
     {% endfor %}
 </nav>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var nav = document.getElementById('breadcrumbNav');
     if (!nav) return;

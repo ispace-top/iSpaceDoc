@@ -350,10 +350,10 @@
 {% include 'app_doc/foot_base.html' %}
 <!-- 页脚结束 -->
 
-<script src="{% static 'jquery/3.5.0/jquery.min.js' %}"></script>
-<script src="{% static 'layui/layui.js' %}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'jquery/3.5.0/jquery.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'layui/layui.js' %}"></script>
 {% block custom_script %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         $.ajaxSetup({
             data: {csrfmiddlewaretoken: '{{ csrf_token }}' },
         });

@@ -100,7 +100,7 @@
 }
 @keyframes ispace-spin { to { transform: rotate(360deg); } }
 </style>
-<script>
+<script nonce="{{ csp_nonce }}">
 // 认证表单遮罩安全机制
 (function() {
     var overlay = document.getElementById('auth-loading-overlay');

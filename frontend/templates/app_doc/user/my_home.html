@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load doc_filter %}
 {% load static %}{% load i18n %}
 
 {% block title %}{% trans "个人中心" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
@@ -1111,8 +1112,8 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'js/recent-views.js' %}?v={{ isdoc_version }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/recent-views.js' %}?v={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     // ========== 获取 CSRF Token ==========
     function getCSRF() {

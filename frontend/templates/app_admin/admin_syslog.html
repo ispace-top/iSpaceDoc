@@ -229,7 +229,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function switchSyslogTab(tab, btn) {
     document.querySelectorAll('.syslog-tab-btn').forEach(function(b) { b.classList.remove('active'); });
     document.querySelectorAll('.syslog-tab-panel').forEach(function(p) { p.classList.remove('active'); });

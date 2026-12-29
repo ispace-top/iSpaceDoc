@@ -138,7 +138,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     window.currentGroupId = null;
     window.currentGroupIsOwner = false;

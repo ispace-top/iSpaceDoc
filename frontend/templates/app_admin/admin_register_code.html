@@ -64,7 +64,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     const API_URL = "{% url 'api_admin_register_code' %}";
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;

@@ -56,6 +56,13 @@
   Permissions-Policy、CSP，可用 `ISDOC_CSP=off` 关闭）；新增同源校验中间件为 CSRF 豁免的 Cookie 会话写请求兜底。
 - **静态资源瘦身（优化）**：删除未引用的 11MB 思源宋体字体、未使用的 highlight.js ES/全语言包与多余主题、
   重复 clipboard/highlightjs 备份，`frontend/static` 约 91MB → 68MB。
+- **前端构建流水线**：新增 npm + esbuild 构建（`npm run build:frontend`），自研 JS/CSS 压缩 + 内容哈希 +
+  `frontend/static/dist/manifest.json`；模板通过 `{% built_static %}` 读取（未构建时自动回退原路径）；
+  Docker 增加 Node 前端构建阶段，CI 增加 npm 构建步骤。详见 `docs/frontend-build.md`。
+- **CSP nonce**：每次请求生成随机 nonce 并注入响应头，全部 `<script>` 标签（118 个）携带
+  `nonce="{{ csp_nonce }}"`；`script-src` 已移除 `'unsafe-inline'`，内联事件处理器由
+  `script-src-attr 'unsafe-inline'` 单独兼容（后续可继续把 254 处内联事件外链化后移除）。
+  另修复 Django 5.x `STORAGES` 静态资源预压缩配置。详见 `docs/frontend-build.md`。
 - **代码质量（优化）**：后端裸 `except:` 全部替换为 `except Exception:`；N+1 关键路径（文档首页可见性查询、
   文档页标签 join）已优化。
 
@@ -83,8 +90,9 @@
 
 ## 已知限制（后续可继续优化）
 
-- 前端仍未引入完整的 npm 构建流水线（依赖 vendored 库，本版本仅做未引用资源瘦身）；模板内联脚本较多，
-  CSP 目前为兼容现有实现的宽松策略（含 unsafe-inline），后续应逐步外链/加 nonce 并收紧。
+- 前端自研 JS/CSS 已走 npm + esbuild 构建与内容哈希；第三方库仍以 vendored 静态文件提供。
+  CSP 已对内联 `<script>` 强制 nonce，但模板中的 `onclick`/`onchange` 等内联事件仍通过
+  `script-src-attr 'unsafe-inline'` 兼容，后续可外链化后收紧；`style-src` 仍允许内联样式。
 - 仍有部分 `csrf_exempt` 接口（会话写请求已由同源校验中间件兜底）；建议后续统一改为 Token/CSRF 头并移除豁免。
 - 文档树祖先链等剩余 N+1、全文搜索主链路仍可进一步优化。
 - Python 侧最低版本为 3.10（代码使用 `str | None` 语法），请在部署环境使用 3.10+。

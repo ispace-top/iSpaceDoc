@@ -1,4 +1,5 @@
 {% load static %}{% load i18n %}<!DOCTYPE html>
+{% load doc_filter %}
 <html lang="zh-cn" data-ispace-theme="{{ active_theme|default:'light' }}">
 <head>
     <meta charset="UTF-8">
@@ -8,7 +9,7 @@
 
     {% if not is_spa_request %}
     {# --- FOUC prevention: apply theme before any CSS loads --- #}
-    <script>
+    <script nonce="{{ csp_nonce }}">
     (function(){
         var t = localStorage.getItem('ispace-theme');
         if (t === 'dark') {
@@ -40,13 +41,13 @@
 
     {# --- Core Stylesheets --- #}
     {% block core_styles %}
-    <link rel="stylesheet" href="{% static 'css/theme/reset.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/tokens.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/themes/light.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/themes/dark.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/layout.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/components.css' %}?v={{ isdoc_version }}">
-    <link rel="stylesheet" href="{% static 'css/theme/utilities.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/reset.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/tokens.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/themes/light.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/themes/dark.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/layout.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/components.css' %}?v={{ isdoc_version }}">
+    <link rel="stylesheet" href="{% built_static 'css/theme/utilities.css' %}?v={{ isdoc_version }}">
     {% endblock %}
     {% endif %}
 
@@ -148,18 +149,18 @@
     {# --- Core Scripts --- #}
     {% block core_scripts %}
     {# theme/core/components 在 DOMContentLoaded 初始化，defer 不阻塞首屏 #}
-    <script src="{% static 'js/theme/theme-manager.js' %}?v={{ isdoc_version }}" defer></script>
-    <script src="{% static 'js/theme/core.js' %}?v={{ isdoc_version }}" defer></script>
-    <script src="{% static 'js/theme/components.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/theme-manager.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/core.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/components.js' %}?v={{ isdoc_version }}" defer></script>
     {# spa-nav 注册 click/popstate 监听，需同步加载以捕获导航事件 #}
-    <script src="{% static 'js/theme/spa-nav.js' %}?v={{ isdoc_version }}"></script>
-    <script src="{% static 'js/theme/notification.js' %}?v={{ isdoc_version }}" defer></script>
-    <script src="{% static 'js/theme/author-card.js' %}?v={{ isdoc_version }}" defer></script>
-    <script src="{% static 'js/theme/doc-settings.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/spa-nav.js' %}?v={{ isdoc_version }}"></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/notification.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/author-card.js' %}?v={{ isdoc_version }}" defer></script>
+    <script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/doc-settings.js' %}?v={{ isdoc_version }}" defer></script>
     {% endblock %}
 
     {% block inline_bootstrap %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
     window.__ISPACEDOC__ = {
         csrfToken: '{{ csrf_token }}',
         isAuthenticated: {{ user.is_authenticated|yesno:"true,false" }},
@@ -175,7 +176,7 @@
     {% block scripts_bottom %}
     {# 单标签页模式：移除所有 target="_blank" 使链接在同一标签页打开 #}
     {% if single_tab_link == 'on' %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
     (function() {
         document.addEventListener('click', function(e) {
             var a = e.target.closest('a[target="_blank"]');

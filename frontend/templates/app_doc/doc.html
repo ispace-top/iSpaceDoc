@@ -403,7 +403,7 @@
 {% block styles %}
 {% if doc.editor_mode == 0 or doc.editor_mode == 2 or doc.editor_mode == 3 %}
 <link rel="stylesheet" href="{% static 'vditor/dist/index.css' %}?version={{ isdoc_version }}">
-<link rel="stylesheet" href="{% static 'css/theme/vditor-fixes.css' %}?version={{ isdoc_version }}">
+<link rel="stylesheet" href="{% built_static 'css/theme/vditor-fixes.css' %}?version={{ isdoc_version }}">
 {% elif doc.editor_mode == 1 %}
 <link rel="stylesheet" href="{% static 'luckysheet/dist/css/luckysheet.css' %}?version={{ isdoc_version }}">
 <link rel="stylesheet" href="{% static 'luckysheet/dist/plugins/css/pluginsCss.css' %}?version={{ isdoc_version }}">
@@ -414,9 +414,9 @@
 <link rel="stylesheet" href="{% static 'viewerjs/viewer.min.css' %}?version={{ isdoc_version }}">
 <link rel="stylesheet" href="{% static 'markdown-ext/marked.css' %}?version={{ isdoc_version }}">
 {% if md_render_theme and md_render_theme != 'default' %}
-<link rel="stylesheet" href="{% static '' %}css/md-themes/{{ md_render_theme }}.css?version={{ isdoc_version }}">
+<link rel="stylesheet" href="{% built_static 'css/md-themes/'|add:md_render_theme|add:'.css' %}?version={{ isdoc_version }}">
 {% endif %}
-<link rel="stylesheet" href="{% static 'css/md-themes/default.css' %}?version={{ isdoc_version }}">
+<link rel="stylesheet" href="{% built_static 'css/md-themes/default.css' %}?version={{ isdoc_version }}">
 <link rel="stylesheet" href="{% static 'prismjs/prism.css' %}?version={{ isdoc_version }}">
 {% endblock %}
 
@@ -577,7 +577,7 @@
 }
 </style>
 <div class="ispace-watermark-layer" id="watermark-layer" aria-hidden="true"></div>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function(){
     var layer = document.getElementById("watermark-layer");
     if (!layer) return;
@@ -630,13 +630,13 @@
 
 {# --- History data (hidden) --- #}
 {% if doc_history %}
-<script id="doc-history-data" type="application/json">[
+<script nonce="{{ csp_nonce }}" id="doc-history-data" type="application/json">[
     {% for h in doc_history %}
     {"id":{{ h.id }},"user":"{{ h.create_user__first_name|default:h.create_user__username|escapejs }}","time":"{{ h.create_time|date:'Y-m-d H:i' }}"}{% if not forloop.last %},{% endif %}
     {% endfor %}
 ]</script>
 {% else %}
-<script id="doc-history-data" type="application/json">[{"id":0,"user":"{{ doc.create_user.first_name|default:doc.create_user.username|escapejs }}","time":"{{ doc.create_time|date:'Y-m-d H:i' }}"}]</script>
+<script nonce="{{ csp_nonce }}" id="doc-history-data" type="application/json">[{"id":0,"user":"{{ doc.create_user.first_name|default:doc.create_user.username|escapejs }}","time":"{{ doc.create_time|date:'Y-m-d H:i' }}"}]</script>
 {% endif %}
 
 
@@ -715,32 +715,32 @@
 
 {% block scripts %}
 {# 基础交互库 — defer 不阻塞首屏 #}
-<script src="{% static 'viewerjs/viewer.min.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'prismjs/prism.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'js/attachment-preview.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'js/theme/table-resize.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'js/theme/code-formatter.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'viewerjs/viewer.min.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'prismjs/prism.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/attachment-preview.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/table-resize.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/theme/code-formatter.js' %}?version={{ isdoc_version }}" defer></script>
 {% if doc.editor_mode == 0 or doc.editor_mode == 2 or doc.editor_mode == 3 %}
 {# Vditor 必须同步加载，DOMContentLoaded 中立即使用 #}
-<script src="{% static 'vditor/dist/index.min.js' %}?version={{ isdoc_version }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'vditor/dist/index.min.js' %}?version={{ isdoc_version }}"></script>
 {# 图表/图形库按需加载：仅当文档内容包含对应代码块时才加载 #}
 {% if doc.pre_content and 'sequence' in doc.pre_content %}
-<script src="{% static 'markdown-ext/sequence/raphael.min.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'markdown-ext/sequence/sequence-diagram.min.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'markdown-ext/sequence/raphael.min.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'markdown-ext/sequence/sequence-diagram.min.js' %}?version={{ isdoc_version }}" defer></script>
 {% endif %}
 {% if doc.pre_content and 'plantuml' in doc.pre_content %}
-<script src="{% static 'markdown-ext/plantuml/plantuml-encoder.min.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'markdown-ext/plantuml/plantuml-encoder.min.js' %}?version={{ isdoc_version }}" defer></script>
 {% endif %}
 {% if doc.pre_content and 'echarts' in doc.pre_content %}
-<script src="{% static 'markdown-ext/echarts/echarts.min.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'markdown-ext/echarts/echarts.min.js' %}?version={{ isdoc_version }}" defer></script>
 {% endif %}
-<script src="{% static 'js/icon-picker.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/icon-picker.js' %}?version={{ isdoc_version }}" defer></script>
 {% elif doc.editor_mode == 1 %}
-<script src="{% static 'luckysheet/dist/plugins/js/plugin.js' %}?version={{ isdoc_version }}" defer></script>
-<script src="{% static 'luckysheet/dist/luckysheet.umd.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'luckysheet/dist/plugins/js/plugin.js' %}?version={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'luckysheet/dist/luckysheet.umd.js' %}?version={{ isdoc_version }}" defer></script>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
 function doSearch(){
     var kw = document.getElementById('searchKw').value.trim();
     window.location.href = '/search/?kw=' + encodeURIComponent(kw) + '&type=doc';
@@ -1926,5 +1926,5 @@ setTimeout(initOutlinePanel, 10);
     });
 })();
 </script>
-<script src="{% static 'js/inline-comments.js' %}?v={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/inline-comments.js' %}?v={{ isdoc_version }}" defer></script>
 {% endblock %}

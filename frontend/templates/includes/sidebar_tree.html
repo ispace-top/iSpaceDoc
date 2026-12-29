@@ -1,4 +1,5 @@
 {% load i18n %}{% load static %}
+{% load doc_filter %}
 <aside class="ispace-sidebar" id="globalSidebar">
     <div class="ispace-sidebar-scroll">
         <nav class="ispace-sidebar-nav" id="sidebarNav">
@@ -17,8 +18,8 @@
 {# ---- Context Menu ---- #}
 <div class="ispace-context-menu" id="sidebarContextMenu" style="display:none;"></div>
 
-<script src="{% static 'js/sortable/Sortable.min.js' %}?v={{ isdoc_version }}" defer></script>
-<script src="{% static 'js/sidebar-tree.js' %}?v={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/sortable/Sortable.min.js' %}?v={{ isdoc_version }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% built_static 'js/sidebar-tree.js' %}?v={{ isdoc_version }}" defer></script>
 
 <style>
 /* ---- 侧边栏滚动容器 ---- */

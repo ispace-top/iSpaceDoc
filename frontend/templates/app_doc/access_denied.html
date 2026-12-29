@@ -183,7 +183,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function applyPermission() {
   var btn = document.getElementById('btn-apply-perm');
   var result = document.getElementById('apply-result');

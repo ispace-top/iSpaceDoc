@@ -61,7 +61,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
     var csrfToken = window.__ISPACEDOC__ && window.__ISPACEDOC__.csrfToken;
 
