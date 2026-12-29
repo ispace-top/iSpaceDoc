@@ -454,11 +454,14 @@ def api_doc_access_mode(request, doc_id):
     from django.shortcuts import get_object_or_404
 
     doc = get_object_or_404(Doc, id=doc_id)
+    if not _check_doc_admin(request.user, doc):
+        return ApiResponse.forbidden("仅文档管理员可查看或修改访问设置")
 
     if request.method == "GET":
+        # 不回传密码原文/哈希，只告知是否已设置
         return ApiResponse.success(data={
             "is_public": doc.is_public,
-            "access_password": doc.access_password or "",
+            "has_access_password": bool(doc.access_password),
         })
 
     if request.method == "POST":
@@ -474,16 +477,17 @@ def api_doc_access_mode(request, doc_id):
         access_password = data.get("access_password", None)
 
         if is_public is not None:
-            doc.is_public = is_public
+            doc.is_public = bool(is_public)
         if access_password is not None:
-            doc.access_password = access_password.strip()
+            from backend.apps.doc.access_control import set_doc_access_password
+            set_doc_access_password(doc, str(access_password))
 
         doc.save(update_fields=["is_public", "access_password"])
         # 访问模式变更后失效权限缓存，确保授权检查即时生效
         PermissionService.invalidate_cache(doc_id)
         return ApiResponse.success(data={
             "is_public": doc.is_public,
-            "access_password": doc.access_password or "",
+            "has_access_password": bool(doc.access_password),
         }, message="访问模式已更新")
 
     return ApiResponse.error(405, "Method not allowed")

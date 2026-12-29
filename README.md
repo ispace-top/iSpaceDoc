@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/i%C2%B7Space_Doc-v1.0.0-d4843a?style=flat-square" alt="i·Space Doc v1.0.0v" />
-  <img src="https://img.shields.io/badge/Python-3.9_%7C_3.10_%7C_3.11_%7C_3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Django-4.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
+  <img src="https://img.shields.io/badge/i%C2%B7Space_Doc-v1.0.1-d4843a?style=flat-square" alt="i·Space Doc v1.0.1" />
+  <img src="https://img.shields.io/badge/Python-3.10_%7C_3.11_%7C_3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
   <img src="https://img.shields.io/badge/Docker-Supported-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/License-GPL--3.0-green?style=flat-square" alt="License" />
   <a href="https://github.com/ispace-top/ispace_doc/stargazers"><img src="https://img.shields.io/github/stars/ispace-top/ispace_doc?style=flat-square&color=e8b44c" alt="Stars" /></a>
@@ -29,7 +29,7 @@
 
 ## 📖 简介
 
-**爱思文档**（i·Space Doc）是一款基于 Python Django 4.2 开发的企业级在线文档与知识管理平台，专为中小型团队私有化部署而设计。核心理念借鉴 Linux "一切皆文件"的哲学——**"一切皆文档"**，用统一的文档模型承载知识组织、权限管理和团队协作。
+**爱思文档**（i·Space Doc）是一款基于 Python Django 5.2 开发的企业级在线文档与知识管理平台，专为中小型团队私有化部署而设计。核心理念借鉴 Linux "一切皆文件"的哲学——**"一切皆文档"**，用统一的文档模型承载知识组织、权限管理和团队协作。
 
 > **爱要春风化雨，思必汇流成渊。** 你可以把它看作「私有部署的语雀」或「团队协作的 GitBook」。
 
@@ -120,7 +120,7 @@
 
 ### 环境要求
 
-- **Python** 3.9 ~ 3.12
+- **Python** 3.10 ~ 3.12
 - **数据库** SQLite（默认）/ MySQL 8.0+ / PostgreSQL 14+
 - **可选** Redis（缓存 / Celery 任务队列）
 
@@ -159,7 +159,75 @@ python manage.py send_daily_digest        # 发送每日摘要邮件
 | Docker 单容器 `docker run`            | 个人使用 |
 | Docker 全栈 `docker-compose up`       | 生产环境 |
 
-包括：环境配置、DEBUG 开关、数据持久化、备份恢复、无损更新。
+包括：首次安装令牌、环境配置、DEBUG 开关、数据持久化、备份恢复、无损更新。
+
+### Docker 首次安装（安装令牌）
+
+首次部署时，容器会自动生成一个随机**安装令牌**并打印到终端日志。首次安装必须使用这个令牌，
+它是防止公网部署时超级管理员被第一个访问者抢注的凭证；安装完成后令牌立即失效，之后不需要再使用。
+
+**第 1 步：启动容器并查看终端日志**
+
+```bash
+# 轻量模式（SQLite，本机/个人/小团队）
+docker compose -f config/docker/docker-compose.lite.yml up -d
+docker compose -f config/docker/docker-compose.lite.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+
+# 全栈模式（PostgreSQL + Redis + Elasticsearch）
+cd config/docker
+docker compose -f docker-compose.deploy.yml up -d
+docker compose -f docker-compose.deploy.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+```
+
+日志中会出现类似下面的提示（令牌每次全新部署随机生成）：
+
+```text
+======================================================================
+ iSpaceDoc 首次安装令牌
+----------------------------------------------------------------------
+ 安装令牌: <随机令牌>
+ 安装地址: /setup/?token=<随机令牌>
+ 本机访问: http://127.0.0.1:8000/setup/?token=<随机令牌>
+----------------------------------------------------------------------
+ 使用说明：
+   1. 打开上面的安装地址会自动填入令牌；也可以直接打开 /setup/，
+      在弹出的“安装令牌”输入框中手动粘贴上面的令牌。
+   2. 令牌同时保存在容器内 /app/iSpaceDoc/data/.setup_token
+   3. 以后再次查看本提示：
+      docker logs <容器名> 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+   4. 安装完成后令牌即失效，无需再次使用。
+======================================================================
+First-time setup URL: /setup/?token=<随机令牌>
+```
+
+如果日志已经滚过，也可以直接读取容器内持久化的令牌文件（或用 `docker logs <容器名> | grep "First-time setup URL"`）：
+
+```bash
+# 轻量 Compose
+docker compose -f config/docker/docker-compose.lite.yml exec app cat /app/iSpaceDoc/data/.setup_token
+
+# docker run 且挂载了数据目录的情况（宿主机路径）
+cat ~/ispacedoc/data/.setup_token
+```
+
+**第 2 步：打开安装页，手动填入令牌**
+
+浏览器访问 `http://<服务器地址>:8000/setup/`，在安装向导第 1 步的「安装令牌」输入框中粘贴上一步获取的令牌，
+然后继续站点信息、数据库、管理员账号等步骤。
+
+- 也可以直接打开日志里的 `/setup/?token=<随机令牌>`，页面会自动填入令牌。
+- 直接访问站点根路径 `/` 时，首次部署会自动跳转到 `/setup/`，同样在页面中手动粘贴令牌即可。
+- 如果提示「安装令牌无效或缺失」，请确认复制的是当前容器日志中的令牌（重建容器不会改变已生成的令牌文件）。
+
+**第 3 步：安装完成后**
+
+- 安装状态写入数据库，`/setup/` 会返回 404，重启或重建容器不会重新开放安装向导。
+- 安装令牌不再参与登录或日常使用；安装时创建的管理员账号用于后续登录。
+
+**自定义令牌与关闭令牌**
+
+- 默认留空即自动生成。如需固定令牌，可在 `config/docker/.env`（与 Compose 文件同目录）设置 `ISDOC_SETUP_TOKEN=<自己的随机字符串>`（`docker run` 使用 `-e ISDOC_SETUP_TOKEN=...`）。
+- `ISDOC_SETUP_TOKEN=off` 可显式关闭令牌校验，**仅建议本机或严格隔离的可信内网使用**，并同时限制端口仅监听内网/回环地址；不要把关闭令牌的首次安装实例暴露到公网。
 
 ### 性能对比
 
@@ -299,5 +367,5 @@ python manage.py sync_ldap                           # 正式同步
 ---
 
 <p align="center">
-  <sub>Made with ❤️ by i·Space Doc Team · <strong>v1.0.0</strong> · 爱要春风化雨，思必汇流成渊</sub>
+  <sub>Made with ❤️ by i·Space Doc Team · <strong>v1.0.1</strong> · 爱要春风化雨，思必汇流成渊</sub>
 </p>

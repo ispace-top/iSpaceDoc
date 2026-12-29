@@ -507,7 +507,7 @@ var upload_attach = layui.upload;
 upload_attach.render({
     elem: '#upload_attachment',
     url: '/files/attachments/',
-    data:{types:0},
+    data:{types:0, doc_id: (window._docId || window._inlineDocId || '')},
     before: function(obj){ //obj参数包含的信息，跟 choose回调完全一致，可参见上文。
         layer.load(1); //上传loading
     },

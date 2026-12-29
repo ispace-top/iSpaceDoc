@@ -45,6 +45,7 @@ docker run -d \
   -p 8000:8000 \
   -e ISDOC_CONFIG=config-lite.ini \
   -e SECRET_KEY=your-secret-key \
+  -e ALLOWED_HOSTS=localhost,127.0.0.1 \
   -v ~/ispacedoc/data:/app/iSpaceDoc/data \
   -v ~/ispacedoc/media:/app/iSpaceDoc/media \
   -v ~/ispacedoc/log:/app/iSpaceDoc/log \
@@ -52,7 +53,62 @@ docker run -d \
   wapedkj/ispace-doc:latest
 ```
 
-### 2.2 数据持久化
+### 2.2 首次安装（从终端日志获取令牌）
+
+容器首次启动时会自动生成一个随机**安装令牌**，并在终端日志中打印安装地址。安装向导第 1 步需要
+在「安装令牌」输入框中手动填入这个令牌（直接打开带 `token` 的链接会自动填入）。
+
+```bash
+docker compose -f docker-compose.lite.yml up -d
+docker compose -f docker-compose.lite.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+```
+
+日志示例：
+
+```text
+======================================================================
+ iSpaceDoc 首次安装令牌
+----------------------------------------------------------------------
+ 安装令牌: <随机令牌>
+ 安装地址: /setup/?token=<随机令牌>
+ 本机访问: http://127.0.0.1:8000/setup/?token=<随机令牌>
+----------------------------------------------------------------------
+ 使用说明：
+   1. 打开上面的安装地址会自动填入令牌；也可以直接打开 /setup/，
+      在弹出的“安装令牌”输入框中手动粘贴上面的令牌。
+   2. 令牌同时保存在容器内 /app/iSpaceDoc/data/.setup_token
+   3. 以后再次查看本提示：
+      docker logs <容器名> 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+   4. 安装完成后令牌即失效，无需再次使用。
+======================================================================
+First-time setup URL: /setup/?token=<随机令牌>
+```
+
+也可以用以下任一方式获取令牌：
+
+```bash
+# 只取安装地址
+docker compose -f docker-compose.lite.yml logs app | grep "First-time setup URL"
+
+# 直接读取容器内持久化的令牌文件
+docker compose -f docker-compose.lite.yml exec app cat /app/iSpaceDoc/data/.setup_token
+
+# docker run 且 bind mount 了数据目录时，令牌文件在宿主机
+cat ~/ispacedoc/data/.setup_token
+```
+
+打开 `http://<服务器地址>:8000/setup/`，在第 1 步粘贴令牌后按向导完成站点、数据库和管理员配置。
+首次访问根路径 `/` 会自动跳转到 `/setup/`，同样在页面中手动填入令牌。
+
+注意：
+
+- 安装状态写入数据库，完成后 `/setup/` 返回 404，重启或重建容器不会重新开放安装向导；令牌随即失效。
+- 如果提示「安装令牌无效或缺失」，请重新执行上面的日志命令，确认复制的是当前容器输出的令牌。
+- 如需固定令牌，可在 `config/docker/.env`（与 Compose 文件同目录）设置 `ISDOC_SETUP_TOKEN=<随机字符串>`（`docker run` 用 `-e ISDOC_SETUP_TOKEN=...`）。
+- `ISDOC_SETUP_TOKEN=off` 可显式关闭令牌校验并打印安全警告，**仅建议本机或严格隔离的可信内网使用**，
+  同时应把端口限制在回环/内网地址；不要把关闭令牌的首次安装实例暴露到公网。
+
+### 2.3 数据持久化
 
 | 宿主机路径 | 容器内路径 | 内容 |
 |-----------|-----------|------|
@@ -61,7 +117,7 @@ docker run -d \
 | `~/ispacedoc/log` | `/app/iSpaceDoc/log` | 应用日志 |
 | `~/ispacedoc/whoosh_index` | `/app/iSpaceDoc/whoosh_index` | 搜索索引 |
 
-### 2.3 DEBUG 配置
+### 2.4 DEBUG 配置
 
 轻量模式默认使用 `config-lite.ini`，`debug = False`。静态文件由 Whitenoise 中间件在构建时预收集并提供服务。
 
@@ -90,11 +146,16 @@ DB_NAME=ispace
 DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
+ELASTIC_PASSWORD=请修改为ES密码
+# 允许访问的域名/IP（公网部署请改为实际域名，不要用 *）
+ALLOWED_HOSTS=localhost,127.0.0.1
 # 以下为可选配置
 IMAGE_TAG=latest
 APP_PORT=8000
-API_PORT=8001
 EOF
+
+# 也可以交互式生成 .env：会在 config/docker/.env 中自动生成 DB/SECRET/ELASTIC 密码
+# ./deploy.sh init
 
 # 拉取镜像并启动
 docker pull wapedkj/ispace-doc:latest
@@ -111,26 +172,64 @@ DB_NAME=ispace
 DB_USER=ispace
 DB_PASSWORD=请修改为安全密码
 SECRET_KEY=请修改为随机字符串
+ELASTIC_PASSWORD=请修改为ES密码
+ALLOWED_HOSTS=localhost,127.0.0.1
 EOF
 
 docker-compose -f docker-compose.yml up -d --build
 ```
 
-### 3.3 服务列表
+### 3.3 首次安装（重要）
+
+全栈模式与轻量模式一样：容器首次启动时自动生成随机安装令牌，并在终端日志打印带分隔线的提示
+「iSpaceDoc 首次安装令牌」，其中包含令牌、`/setup/?token=<随机令牌>` 安装地址以及手动填入说明。
+
+```bash
+cd config/docker
+
+# 查看完整的首次安装令牌提示（同时给出容器内令牌文件位置）
+docker compose -f docker-compose.deploy.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+
+# 只取安装地址
+docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup URL"
+# First-time setup URL: /setup/?token=<随机令牌>
+
+# 或直接读取容器内持久化的令牌文件
+docker compose -f docker-compose.deploy.yml exec app cat /app/iSpaceDoc/data/.setup_token
+```
+
+打开 `http://<你的域名>:8000/setup/`，在安装向导第 1 步的「安装令牌」输入框中粘贴令牌，再按向导完成安装；
+也可以直接打开日志中的 `/setup/?token=<随机令牌>` 自动填入。首次访问根路径会跳转到不带令牌的 `/setup/`，
+此时手动粘贴令牌即可，不会出现无法继续的死路。
+
+- 全栈模式默认 `ISDOC_SETUP_TOKEN` 留空 → 自动生成令牌；可在 `.env` 中设置自定义令牌，或显式设为 `off` 关闭
+  （仅建议可信内网/本机使用，并同步限制端口绑定；关闭时启动日志会打印安全警告）。
+- 安装完成后状态写入数据库，**重启或重建容器不会重新开放安装向导**，令牌随即失效；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
+- 提示「安装令牌无效或缺失」时，请重新查看当前容器日志并复制最新令牌。
+- 本地开发（`runserver`）未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
+
+### 3.4 HTTPS 与反向代理
+
+生产环境建议在 `.env` 中设置 `ISDOC_HTTPS=true`（或配置 `[site] https = true`），并让反向代理传递
+`X-Forwarded-Proto: https`。启用后会同时开启：HTTPS 强制跳转、HSTS（默认 1 年，可用
+`ISDOC_HSTS_SECONDS` 调整）、Session/CSRF Cookie Secure，以及 Django 代理 SSL 头识别。
+`ISDOC_COOKIE_SECURE=true` 可单独强制 Secure Cookie（例如 TLS 由外层网关终止时）。
+`ALLOWED_HOSTS` 必须包含实际访问域名/IP；默认值仅为 `localhost,127.0.0.1`。
+
+### 3.5 服务列表
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | App (uWSGI) | `8000` | Django 主应用 |
-| FastAPI (Uvicorn) | `8001` | 异步 API |
 | PostgreSQL 16 | `5432` | 数据库 |
 | Redis 7 | `6379` | 缓存 / 消息队列 |
 | Elasticsearch 8 | `9200` | 全文搜索 |
 | Celery Worker | — | 异步任务 |
 | Celery Beat | — | 定时任务 |
 
-### 3.4 DEBUG 配置
+### 3.6 DEBUG 配置
 
-完整模式使用 `config-docker.ini`，`debug = True`。生产环境应设为 `False`：
+完整模式使用 `config-docker.ini`，默认 `debug = False`。不要在生产环境开启调试：
 
 ```bash
 docker exec -it docker_app_1 vi /app/iSpaceDoc/config/conf/config-docker.ini
@@ -222,7 +321,7 @@ cd config/docker
 docker pull wapedkj/ispace-doc:latest
 
 # 滚动重启（不触碰 db/redis/es）
-docker-compose -f docker-compose.deploy.yml up -d --no-deps --force-recreate app fastapi celery-worker celery-beat
+docker-compose -f docker-compose.deploy.yml up -d --no-deps --force-recreate app celery-worker celery-beat
 
 # 如有数据库迁移
 docker exec docker_app_1 python manage.py migrate

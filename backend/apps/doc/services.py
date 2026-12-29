@@ -11,7 +11,7 @@ from loguru import logger
 
 from django.core.cache import cache
 from django.db import models, transaction
-from django.db.models import Q, Max
+from django.db.models import Q, Max, F
 from django.utils import timezone
 
 from django.contrib.auth.models import User
@@ -45,6 +45,31 @@ def _get_user_org_ancestor_ids(user):
 _PERM_RANK = {'view': 0, 'edit': 1, 'admin': 2}
 
 
+def get_granted_doc_ids(user) -> list[int]:
+    """返回通过用户/分组/组织授权记录明确授予该用户的文档 ID 列表。
+
+    用于搜索索引的可见性过滤（公开文档与自己创建的文档另行判断）。
+    """
+    if not user or not user.is_authenticated:
+        return []
+    if user.is_superuser:
+        return []
+    group_ids = list(
+        GroupMember.objects.filter(user=user).values_list('group_id', flat=True)
+    )
+    org_ids = _get_user_org_ancestor_ids(user)
+    targets = Q(target_type='user', target_id=user.id)
+    if group_ids:
+        targets |= Q(target_type='group', target_id__in=group_ids)
+    if org_ids:
+        targets |= Q(target_type='org', target_id__in=org_ids)
+    return list(
+        DocPermission.objects.filter(targets)
+        .values_list('doc_id', flat=True)
+        .distinct()
+    )
+
+
 class PermissionService:
     """文档有效权限计算引擎。
 
@@ -57,7 +82,7 @@ class PermissionService:
 
         结果缓存在内存中（默认 5 分钟 TTL），权限变更时主动失效。
         """
-        if not user or not user.is_authenticated:
+        if not user or not user.is_authenticated or not getattr(user, 'pk', None):
             return None
         if user.is_superuser:
             return 'admin'
@@ -98,17 +123,24 @@ class PermissionService:
 
     @staticmethod
     def _cache_key(user_id: int, doc_id: int) -> str:
-        """生成权限缓存 key，包含版本号以支持批量失效。"""
-        version = cache.get(f'permver:{doc_id}') or 1
+        """生成权限缓存 key；版本号存数据库，多 worker 下撤销权限立即生效。"""
+        version = (
+            Doc.objects.filter(pk=doc_id).values_list('perm_version', flat=True).first()
+            or 1
+        )
         return f'perm:{user_id}:{doc_id}:v{version}'
 
     @staticmethod
     def invalidate_cache(doc_id: int):
-        """使某文档的所有权限缓存失效（递增版本号）。"""
+        """使某文档的所有权限缓存失效（自增数据库版本号，跨进程生效）。"""
+        updated = Doc.objects.filter(pk=doc_id).update(perm_version=F('perm_version') + 1)
+        if not updated:
+            return
+        # 仍递增旧缓存计数器（向后兼容、便于观察）
         try:
             cache.incr(f'permver:{doc_id}')
         except ValueError:
-            cache.set(f'permver:{doc_id}', 2, None)  # 设为 2 使旧 key(version=1) 失效
+            cache.set(f'permver:{doc_id}', 2, None)
 
     @staticmethod
     def invalidate_for_group(group_id: int):

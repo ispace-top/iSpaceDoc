@@ -14,7 +14,7 @@ env:
   DOCKERHUB_REPO: wapedkj/ispace-doc
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-push:
@@ -42,23 +42,6 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "Resolved version: ${VERSION}"
-
-      # ============================================================
-      # 自动更新代码中的版本号
-      # ============================================================
-      - name: Update version in code
-        run: |
-          V="${{ steps.version.outputs.version }}"
-          if [ -z "${V}" ]; then
-            echo "Error: version is empty, aborting"
-            exit 1
-          fi
-          sed -i "s/VERSIONS = '.*'/VERSIONS = '${V}'/" backend/core/settings.py
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git add backend/core/settings.py
-          git diff --cached --quiet || git commit -m "chore: bump version to ${V}"
-          git push origin HEAD:main
 
       # ============================================================
       # 多架构构建环境（QEMU 模拟 ARM + Buildx 构建器）
@@ -113,6 +96,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
+          build-args: |
+            ISDOC_VERSION=${{ steps.version.outputs.version }}
 
       # ============================================================
       # 发布摘要

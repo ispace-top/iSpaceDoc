@@ -7,9 +7,9 @@ import re
 import subprocess
 import textwrap
 
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
-from django.views.decorators.csrf import csrf_exempt
 from loguru import logger
 
 # -------------------------------------------------------------------
@@ -57,10 +57,11 @@ def _format_python(code: str) -> str:
 def _format_prettier(code: str, parser: str) -> str:
     """调用 Prettier 格式化代码。"""
     npx = 'npx.cmd' if os.name == 'nt' else 'npx'
-    args = [npx, '-y', 'prettier', '--parser', parser, '--stdin-filepath', f'dummy.{parser}']
+    # 只使用本地已安装的 prettier，禁止 -y 自动从 npm 拉取最新版本
+    args = [npx, '--no', 'prettier']
     if parser in ('java',):
-        args.insert(3, 'prettier-plugin-java')
-        args.insert(3, '--plugin')
+        args += ['--plugin', 'prettier-plugin-java']
+    args += ['--parser', parser, '--stdin-filepath', f'dummy.{parser}']
     try:
         proc = subprocess.run(
             args,
@@ -116,7 +117,7 @@ def _get_formatter(language: str):
 
 
 @require_POST
-@csrf_exempt
+@login_required
 def api_format_code(request):
     try:
         body = json.loads(request.body.decode('utf-8'))

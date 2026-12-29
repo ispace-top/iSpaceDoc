@@ -32,9 +32,10 @@ class WhooshBackend(SearchBackend):
         try:
             instance = Doc.objects.get(id=int(doc.id))
             from haystack import connections
+            from backend.apps.doc.search_indexes import DocIndex
 
             backend = connections["default"].get_backend()
-            backend.update(instance, [instance])
+            backend.update(DocIndex(), [instance])
         except Doc.DoesNotExist:
             pass
 
@@ -45,9 +46,13 @@ class WhooshBackend(SearchBackend):
     def delete_doc(self, doc_id: str) -> None:
         try:
             from haystack import connections
+            from django.contrib.contenttypes.models import ContentType
+            from backend.apps.doc.models import Doc
 
+            ct = ContentType.objects.get_for_model(Doc)
+            unique_id = f"{ct.app_label}.{ct.model}.{doc_id}"
             backend = connections["default"].get_backend()
-            backend.remove(doc_id)
+            backend.remove(unique_id)
         except Exception:
             pass
 
@@ -85,8 +90,20 @@ class WhooshBackend(SearchBackend):
             sqs = sqs.all()
 
         if filters:
+            if "viewer_is_superuser" in filters or "viewer_id" in filters:
+                from haystack.backends import SQ as HQ
+
+                if not filters.get("viewer_is_superuser"):
+                    allowed = HQ(is_public=True)
+                    viewer_id = filters.get("viewer_id")
+                    if viewer_id:
+                        allowed = allowed | HQ(owner_id=viewer_id)
+                    granted_ids = filters.get("viewer_doc_ids") or []
+                    if granted_ids:
+                        allowed = allowed | HQ(doc_id__in=granted_ids)
+                    sqs = sqs.filter(allowed)
             for key, value in filters.items():
-                if key == "status":
+                if key == "status" and value:
                     sqs = sqs.filter(status=value)
                 elif key == "date_from":
                     sqs = sqs.filter(modify_time__gte=value)

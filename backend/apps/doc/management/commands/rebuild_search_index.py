@@ -29,9 +29,9 @@ class Command(BaseCommand):
 
         if options["ids"]:
             doc_ids = [int(x.strip()) for x in options["ids"].split(",") if x.strip()]
-            docs = Doc.objects.filter(id__in=doc_ids, status__in=[0, 1])
+            docs = Doc.objects.filter(id__in=doc_ids, status=1, is_deleted=False)
         else:
-            docs = Doc.objects.filter(status__in=[0, 1])
+            docs = Doc.objects.filter(status=1, is_deleted=False)
 
         total = docs.count()
         if total == 0:
@@ -67,10 +67,11 @@ def _doc_to_search_doc(doc: Doc) -> SearchDocument:
     return SearchDocument(
         id=str(doc.id),
         title=doc.name or "",
-        content=doc.pre_content or "",
+        content=doc.content or doc.pre_content or "",
         author=doc.create_user.username if doc.create_user else "",
         author_id=doc.create_user_id or 0,
-        created_at=doc.create_time.strftime("%Y-%m-%d %H:%M:%S") if doc.create_time else "",
-        updated_at=doc.modify_time.strftime("%Y-%m-%d %H:%M:%S") if doc.modify_time else "",
+        created_at=doc.create_time.isoformat() if doc.create_time else "",
+        updated_at=doc.modify_time.isoformat() if doc.modify_time else "",
         status="published" if doc.status == 1 else "draft",
+        extra={"is_public": bool(doc.is_public), "doc_id": doc.pk},
     )

@@ -169,10 +169,32 @@ class WebHookEngine:
 
     def _deliver_one(self, config: WebHookConfig, event: WebHookEvent,
                      payload: dict, attempt: int = 1) -> WebHookDelivery:
-        """单次投递（带重试）。"""
+        """单次投递（不做 sleep 重试；重试由 Celery 任务调度）。"""
         import requests
 
         body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        request_body = body_bytes.decode("utf-8", errors="replace")
+
+        # SSRF 防护：每次投递前重新校验目标（含 DNS 解析结果），默认禁止内网地址。
+        try:
+            from backend.apps.doc.outbound import validate_outbound_url
+            validate_outbound_url(config.url)
+        except Exception as exc:
+            logger.warning("WebHook 目标地址被安全策略拒绝: %s (%s)", config.url, exc)
+            delivery = WebHookDelivery(
+                config_id=config.id,
+                event=event.value,
+                target_url=config.url,
+                request_body=request_body,
+                response_status=0,
+                response_body=f"blocked: {exc}",
+                success=False,
+                duration_ms=0,
+                attempt=attempt,
+            )
+            self._on_delivery(delivery)
+            return delivery
+
         signature = ""
         if config.secret:
             signature = sign_payload(body_bytes, config.secret)
@@ -197,6 +219,7 @@ class WebHookEngine:
                 data=body_bytes,
                 headers=headers,
                 timeout=self._request_timeout,
+                allow_redirects=False,
             )
             resp_status = resp.status_code
             resp_body = resp.text[:1000]
@@ -213,22 +236,13 @@ class WebHookEngine:
             config_id=config.id,
             event=event.value,
             target_url=config.url,
-            request_body=body_bytes.decode("utf-8", errors="replace"),
+            request_body=request_body,
             response_status=resp_status,
             response_body=resp_body,
             success=success,
             duration_ms=duration_ms,
             attempt=attempt,
         )
-
-        # 重试逻辑
-        if not success and attempt <= len(RETRY_DELAYS):
-            delay = RETRY_DELAYS[attempt - 1]
-            logger.info(f"WebHook 投递失败，{delay}s 后重试 ({attempt}/{len(RETRY_DELAYS)}): {config.url}")
-            time.sleep(delay)
-            retry_delivery = self._deliver_one(config, event, payload, attempt + 1)
-            # 合并结果：保留最后一次投递的详情
-            return retry_delivery
 
         self._on_delivery(delivery)
         return delivery

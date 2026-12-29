@@ -42,8 +42,8 @@
                         </td>
                         <td>
                             {% if s.share_value %}
-                            <code style="font-size:12px;">{{ s.share_value }}</code>
-                            <a href="javascript:void(0)" onclick="editShareValue('{{ s.token }}', '{{ s.share_value }}')" title="{% trans '修改分享码' %}" style="font-size:11px;margin-left:4px;">✎</a>
+                            <span style="font-size:12px;">已设置（不可查看）</span>
+                            <a href="javascript:void(0)" onclick="editShareValue('{{ s.token }}', '')" title="{% trans '修改分享码' %}" style="font-size:11px;margin-left:4px;">✎</a>
                             {% else %}
                             <span class="ispace-text-quaternary ispace-text-xs">-</span>
                             {% endif %}

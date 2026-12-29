@@ -9,9 +9,12 @@ import uuid
 import time
 from datetime import datetime
 
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
+
+from .security import sanitize_filename
 
 from .config import get_storage
 from .router import StorageRouter
@@ -22,6 +25,7 @@ from .router import StorageRouter
 # ================================================================
 
 @csrf_exempt
+@login_required
 def presigned_upload_url(request):
     """生成预签名上传 URL。
 
@@ -39,9 +43,14 @@ def presigned_upload_url(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "无效的 JSON 请求体"}, status=400)
 
-    file_name = body.get("file_name", "untitled")
-    content_type = body.get("content_type", "application/octet-stream")
-    file_size = body.get("file_size", 0)
+    file_name = sanitize_filename(str(body.get("file_name", "untitled"))) or "untitled"
+    content_type = str(body.get("content_type", "application/octet-stream"))
+    try:
+        file_size = int(body.get("file_size", 0) or 0)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "file_size 参数无效"}, status=400)
+    if file_size < 0 or file_size > 50 * 1024 * 1024:
+        return JsonResponse({"error": "file_size 超出限制"}, status=400)
 
     router = StorageRouter()
     backend = router.resolve(content_type, file_size)
@@ -77,16 +86,23 @@ def set_upload_progress(upload_id: str, progress: dict):
     }
 
 
+@login_required
 def upload_progress_stream(request, upload_id: str):
-    """SSE 事件流：推送上传进度。
+    """SSE 事件流：推送上传进度（需登录，且仅限本人上传会话）。
 
     GET /api/storage/upload-progress/<upload_id>/
 
     每秒推送一次进度，上传完成或超时后关闭连接。
     """
+    progress = _progress_store.get(upload_id)
+    if not progress:
+        return JsonResponse({"error": "上传会话不存在"}, status=404)
+    if progress.get("user_id") not in (None, request.user.id):
+        return JsonResponse({"error": "上传会话不存在"}, status=404)
+
     def event_stream():
         last_percent = -1
-        for _ in range(300):  # 最多 5 分钟
+        for _ in range(120):  # 最多 2 分钟
             progress = _progress_store.get(upload_id, {})
             pct = progress.get("percent", 0)
             if pct != last_percent or progress.get("status") == "complete":
@@ -112,6 +128,7 @@ def upload_progress_stream(request, upload_id: str):
 # ================================================================
 
 @csrf_exempt
+@login_required
 @require_http_methods(["POST"])
 def process_image_url(request):
     """生成图片处理 URL（缩略图、水印、格式转换）。
@@ -137,8 +154,11 @@ def process_image_url(request):
     key = body.get("key")
     operations = body.get("operations", {})
 
-    if not key:
+    if not key or not isinstance(key, str):
         return JsonResponse({"error": "缺少 key 参数"}, status=400)
+    normalized = key.replace("\\", "/")
+    if normalized.startswith("/") or ".." in normalized.split("/"):
+        return JsonResponse({"error": "key 参数非法"}, status=400)
 
     backend = get_storage()
 

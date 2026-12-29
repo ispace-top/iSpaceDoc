@@ -729,7 +729,7 @@ def api_user_bindings(request):
 
     # 尝试通过 IspOAuthBinding 获取更详细的绑定信息
     try:
-        from backend.apps.doc.models_v2 import IspOAuthBinding
+        from backend.apps.doc.models import IspOAuthBinding
         oauth_bindings = IspOAuthBinding.objects.filter(user=request.user)
         for ob in oauth_bindings:
             if ob.provider in bindings:
@@ -773,7 +773,7 @@ def api_user_unbind(request, provider):
 
     # 删除 IspOAuthBinding 绑定记录
     try:
-        from backend.apps.doc.models_v2 import IspOAuthBinding
+        from backend.apps.doc.models import IspOAuthBinding
         IspOAuthBinding.objects.filter(user=request.user, provider=provider).delete()
     except Exception:
         pass

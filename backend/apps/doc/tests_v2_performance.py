@@ -12,9 +12,6 @@ from django.core.cache import cache
 from django.contrib.auth.models import User
 
 from backend.apps.doc.models import Doc, DocPermission
-from backend.apps.doc.models_v2 import (
-    IspDocument, IspDocPermission, IspComment, IspNotification,
-)
 from backend.apps.doc.services import PermissionService
 
 
@@ -110,7 +107,7 @@ class LargeFileUploadSimulationTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user('upload_perf', password='pass')
-        self.doc = IspDocument.objects.create(title='Upload Doc', created_by=self.user)
+        self.doc = Doc.objects.create(name='Upload Doc', create_user=self.user)
 
     def test_chunk_size_performance(self):
         """分片上传各阶段应快速完成"""

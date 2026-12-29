@@ -27,6 +27,13 @@ class DocSearchView(SearchView):
     results_per_page = 10
 
     def __call__(self, request):
+        from backend.apps.doc.search.backends.config import get_configured_backend_name
+        if get_configured_backend_name() != 'whoosh':
+            # 非 Whoosh 后端（如 Elasticsearch）不维护 Haystack 索引，回退到 SQL 搜索页
+            from urllib.parse import urlencode
+            from django.shortcuts import redirect
+            q = (request.GET.get('q') or request.GET.get('kw') or '').strip()
+            return redirect('/search/?' + urlencode({'kw': q, 'type': 'doc'}))
         self.request = request
         date_type = self.request.GET.get('d_type', 'recent')
         date_range = self.request.GET.get('d_range', 'all')  # 时间范围，默认不限，all
@@ -49,7 +56,7 @@ class DocSearchView(SearchView):
                 date_list = date_range.split('|')
                 start_date = datetime.datetime.strptime(date_list[0], '%Y-%m-%d')
                 end_date = datetime.datetime.strptime(date_list[1], '%Y-%m-%d')
-            except:
+            except Exception:
                 start_date = datetime.datetime.now() - datetime.timedelta(days=1)
                 end_date = datetime.datetime.now()
 
@@ -65,11 +72,22 @@ class DocSearchView(SearchView):
         else:
             is_auth = False
 
+        from haystack.backends import SQ as HQ
+        from backend.apps.doc.services import get_granted_doc_ids
+
         sqs = SearchQuerySet().filter(
-            status=1
+            status='published'
         ).filter(
             modify_time__gte=start_date,
             modify_time__lte=end_date)
+        if not self.request.user.is_superuser:
+            allowed = HQ(is_public=True)
+            if self.request.user.is_authenticated:
+                allowed = allowed | HQ(owner_id=self.request.user.id)
+                granted_ids = get_granted_doc_ids(self.request.user)
+                if granted_ids:
+                    allowed = allowed | HQ(doc_id__in=granted_ids)
+            sqs = sqs.filter(allowed)
         self.form = self.build_form(form_kwargs={'searchqueryset': sqs})
         self.query = self.get_query().replace("\n",'').replace("\r",'')
         self.results = self.get_results()

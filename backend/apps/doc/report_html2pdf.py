@@ -56,6 +56,11 @@ def __get_pdf_from_html(path: str, timeout: int, install_driver: bool, print_opt
     webdriver_options.add_argument('--disable-gpu')
     webdriver_options.add_argument("--remote-debugging-port=9222")
     webdriver_options.add_argument('--disable-dev-shm-usage')
+    import os
+    for _browser in ('/usr/bin/chromium-browser', '/usr/bin/chromium'):
+        if os.path.exists(_browser):
+            webdriver_options.binary_location = _browser
+            break
     webdriver_options.experimental_options['prefs'] = webdriver_prefs
 
     webdriver_prefs['profile.default_content_settings'] = {'images': 2}

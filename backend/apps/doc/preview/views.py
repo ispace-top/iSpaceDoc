@@ -31,6 +31,17 @@ def _get_attachment_path(attachment: Attachment) -> str:
     return os.path.join(settings.MEDIA_ROOT, attachment.file_path.name)
 
 
+def _get_attachment(attachment_id, user):
+    """按 ID 获取附件，并校验归属或所关联文档的查看权限。"""
+    from backend.apps.doc.attachment_access import user_can_view_attachment
+    attachment = Attachment.objects.select_related('doc').filter(pk=attachment_id).first()
+    if attachment is None:
+        return None
+    if user_can_view_attachment(user, attachment):
+        return attachment
+    return None
+
+
 # ================================================================
 # PDF 预览
 # ================================================================
@@ -38,7 +49,9 @@ def _get_attachment_path(attachment: Attachment) -> str:
 @login_required
 def preview_pdf(request, attachment_id: int):
     """PDF 文件流式预览，支持 Range 请求（分块加载）。"""
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -90,7 +103,9 @@ def preview_docx(request, attachment_id: int):
     依赖: pip install mammoth
     若未安装，返回原始文本提取。
     """
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -140,7 +155,9 @@ def preview_xlsx(request, attachment_id: int):
 
     依赖: pip install openpyxl
     """
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -219,7 +236,9 @@ def _cell_to_value(cell) -> str | int | float | None:
 @login_required
 def preview_text(request, attachment_id: int):
     """文本文件预览（TXT / Markdown / 代码文件），自动检测编码。"""
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -264,7 +283,9 @@ def preview_text(request, attachment_id: int):
 @login_required
 def stream_video(request, attachment_id: int):
     """MP4 视频流播放，支持 Range 请求。"""
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -321,7 +342,9 @@ def _file_iterator(file_path: str, chunk_size: int):
 @login_required
 def file_info(request, attachment_id: int):
     """获取附件基本信息（大小、类型、预览能力）。"""
-    attachment = get_object_or_404(Attachment, id=attachment_id)
+    attachment = _get_attachment(attachment_id, request.user)
+    if attachment is None:
+        return HttpResponseNotFound("附件不存在或无权访问")
     file_path = _get_attachment_path(attachment)
 
     if not os.path.exists(file_path):
@@ -381,7 +404,7 @@ def preview_pptx(request, attachment_id):
     if attachment is None:
         return HttpResponseNotFound("附件不存在或无权访问")
 
-    if not attachment.file_path.lower().endswith(".pptx"):
+    if not attachment.file_name.lower().endswith(".pptx"):
         return HttpResponseBadRequest("仅支持 .pptx 格式")
 
     try:
@@ -390,7 +413,7 @@ def preview_pptx(request, attachment_id):
     except ImportError:
         return JsonResponse({"error": "python-pptx 未安装"}, status=501)
 
-    file_path = os.path.join(settings.MEDIA_ROOT, attachment.file_path)
+    file_path = os.path.join(settings.MEDIA_ROOT, attachment.file_path.name)
     if not os.path.exists(file_path):
         return HttpResponseNotFound("文件不存在")
 
@@ -440,7 +463,7 @@ def preview_zip(request, attachment_id):
     if attachment is None:
         return HttpResponseNotFound("附件不存在或无权访问")
 
-    file_path = os.path.join(settings.MEDIA_ROOT, attachment.file_path)
+    file_path = os.path.join(settings.MEDIA_ROOT, attachment.file_path.name)
     if not os.path.exists(file_path):
         return HttpResponseNotFound("文件不存在")
 

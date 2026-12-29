@@ -7,8 +7,9 @@
     /auth/bind/<provider>/        — 绑定已有账号
 """
 
-import secrets
 import logging
+import re
+import secrets
 
 from django.contrib import auth
 from django.contrib.auth.models import User
@@ -26,6 +27,50 @@ logger = logging.getLogger(__name__)
 STATE_PREFIX = "oauth_state_"
 
 
+class OAuthLoginError(Exception):
+    """可安全展示给登录用户的认证错误。"""
+
+
+def _provider_enabled(provider: str) -> bool:
+    """只有配置中显式启用的认证后端才允许登录/绑定。"""
+    try:
+        return provider in get_enabled_backends()
+    except Exception:
+        logger.exception("读取认证后端配置失败 provider=%s", provider)
+        return False
+
+
+def _find_binding(provider: str, provider_uid: str):
+    """按 provider + provider_uid 精确查找第三方绑定。"""
+    from backend.apps.doc.models import IspOAuthBinding
+
+    if not provider_uid:
+        return None
+    return (
+        IspOAuthBinding.objects.select_related("user")
+        .filter(provider=provider, provider_user_id=provider_uid)
+        .first()
+    )
+
+
+def _resolve_login_user(user_info) -> User:
+    """把第三方身份解析为本地用户。
+
+    安全约束：
+    - 只允许使用 provider + provider_uid 的既有绑定；
+    - 绝不按 email / username 自动关联已有本地账号（否则同名 LDAP 用户或
+      可控 email 的 IdP 用户可登录成任意本地用户，包括超级管理员）；
+    - 未绑定时创建新用户并建立绑定，已有账号绑定必须由已登录用户显式完成。
+    """
+    binding = _find_binding(user_info.provider, user_info.provider_uid)
+    if binding is not None:
+        user = binding.user
+        if not user.is_active:
+            raise OAuthLoginError("账号已被禁用")
+        return user
+    return _get_or_create_user(user_info)
+
+
 def _save_state(request, provider: str) -> str:
     """生成并保存 OAuth state 参数。"""
     state = secrets.token_urlsafe(32)
@@ -41,13 +86,10 @@ def _verify_state(request, provider: str, state: str) -> bool:
 
 
 def _get_or_create_user(user_info) -> User:
-    """根据 OAuth 用户信息查找或创建本地 User。
-
-    - 已有同 provider + provider_uid 的用户 → 直接返回
-    - 新用户 → 自动创建 User + UserProfile
-    """
-    # 用户名冲突处理：加数字后缀
-    base_username = user_info.username or user_info.provider_uid
+    """为未绑定的第三方身份创建新的本地 User（不关联任何已有账号）。"""
+    # 用户名冲突处理：清理非法字符并加数字后缀
+    base_username = (user_info.username or user_info.provider_uid or "user").strip()
+    base_username = re.sub(r"[^\w.@+-]", "_", base_username)[:140] or "user"
     username = base_username
     suffix = 0
     while User.objects.filter(username__iexact=username).exists():
@@ -73,18 +115,22 @@ def _get_or_create_user(user_info) -> User:
         defaults={"gender": "U"},
     )
 
-    # 存储 OAuth 绑定信息到 session（持久化需建表，这里先放 session）
     _save_oauth_bind(user, user_info)
     return user
 
 
 def _save_oauth_bind(user: User, user_info):
-    """保存 OAuth 绑定信息到 UserProfile 和 IspOAuthBinding。"""
+    """保存 OAuth 绑定信息到 UserProfile 和 IspOAuthBinding。
+
+    同一 provider_user_id 不允许绑定到多个本地用户；否则抛 OAuthLoginError。
+    """
     provider = user_info.provider
     provider_uid = user_info.provider_uid
+    if not provider_uid:
+        raise OAuthLoginError("第三方账号标识为空")
 
     # 更新 UserProfile 上的提供商特定字段
-    profile = user.profile
+    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"gender": "U"})
     update_fields = []
     if provider == 'wecom':
         # 从 extra 或 provider_uid 中提取原始 user_id（用于通知渠道 API 调用）
@@ -100,27 +146,36 @@ def _save_oauth_bind(user: User, user_info):
         profile.dingtalk_userid = provider_uid
         update_fields.append('dingtalk_userid')
 
-    # 保存或创建 IspOAuthBinding 记录
-    try:
-        from backend.apps.doc.models_v2 import IspOAuthBinding
-        binding, created = IspOAuthBinding.objects.update_or_create(
-            user=user,
-            provider=provider,
-            defaults={
-                'provider_user_id': provider_uid,
-                'provider_user_name': user_info.nickname or '',
-                'extra_data': {},
-            },
-        )
-        logger.info(f'[OAuth绑定] {"创建" if created else "更新"}绑定 user={user.username} provider={provider} uid={provider_uid}')
-    except Exception:
-        logger.exception(f'[OAuth绑定] IspOAuthBinding 保存失败')
+    from backend.apps.doc.models import IspOAuthBinding
 
-    profile.save(update_fields=update_fields)
+    existing = (
+        IspOAuthBinding.objects.filter(provider=provider, provider_user_id=provider_uid)
+        .exclude(user=user)
+        .first()
+    )
+    if existing is not None:
+        raise OAuthLoginError("该第三方账号已绑定其他用户，请先解除原绑定")
+
+    binding, created = IspOAuthBinding.objects.update_or_create(
+        user=user,
+        provider=provider,
+        defaults={
+            'provider_user_id': provider_uid,
+            'provider_user_name': user_info.nickname or '',
+            'extra_data': {},
+        },
+    )
+    logger.info('[OAuth绑定] %s绑定 user=%s provider=%s',
+                "创建" if created else "更新", user.username, provider)
+
+    if update_fields:
+        profile.save(update_fields=update_fields)
 
 
 def oauth_login(request, provider: str):
     """跳转到 OAuth 提供方登录页面。"""
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
     state = _save_state(request, provider)
     redirect_uri = request.build_absolute_uri(
         reverse("oauth_callback", kwargs={"provider": provider})
@@ -142,6 +197,9 @@ def oauth_callback(request, provider: str):
         4. Django login() 建立会话
         5. 重定向到首页
     """
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
+
     state = request.GET.get("state", "")
     if not _verify_state(request, provider, state):
         return JsonResponse({"error": "state 验证失败"}, status=400)
@@ -152,26 +210,19 @@ def oauth_callback(request, provider: str):
         )
         backend = get_auth_backend(provider)
         result = backend.authenticate(request.GET, redirect_uri)
-    except Exception as e:
+    except Exception:
         logger.exception(f"{provider} OAuth 回调处理失败")
-        return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"error": "第三方登录失败，请稍后重试或联系管理员"}, status=400)
 
     user_info = result.user_info
 
-    # 查找已有 OAuth 绑定（简化版：通过 username 匹配）
-    # TODO: 未来创建 UserOAuthBinding 表后改为精确匹配 provider + provider_uid
-    user = None
-    if user_info.email:
-        try:
-            user = User.objects.get(email=user_info.email)
-        except User.DoesNotExist:
-            pass
-
-    if user is None:
-        try:
-            user = User.objects.get(username=user_info.username)
-        except User.DoesNotExist:
-            user = _get_or_create_user(user_info)
+    try:
+        user = _resolve_login_user(user_info)
+    except OAuthLoginError as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
+    except Exception:
+        logger.exception(f"{provider} 绑定用户失败")
+        return JsonResponse({"error": "登录失败，请联系管理员"}, status=400)
 
     auth.login(request, user)
     return redirect("/")
@@ -179,27 +230,26 @@ def oauth_callback(request, provider: str):
 
 def oauth_sso(request, provider: str):
     """自建应用免登录（钉钉/企业微信）。"""
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
+    if provider not in ("dingtalk", "wecom"):
+        return JsonResponse({"error": f"{provider} 不支持免登录"}, status=400)
     try:
         backend = get_auth_backend(provider)
-        if provider == "dingtalk":
-            result = backend.authenticate_sso(request.GET)
-        elif provider == "wecom":
-            result = backend.authenticate_sso(request.GET)
-        else:
-            return JsonResponse({"error": f"{provider} 不支持免登录"}, status=400)
-    except Exception as e:
+        result = backend.authenticate_sso(request.GET)
+    except Exception:
         logger.exception(f"{provider} 免登录失败")
-        return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"error": "免登录失败，请稍后重试或联系管理员"}, status=400)
 
     user_info = result.user_info
 
-    # 查找或创建用户
-    user = None
     try:
-        # TODO: 替换为 UserOAuthBinding 查询
-        user = User.objects.get(username=user_info.username)
-    except User.DoesNotExist:
-        user = _get_or_create_user(user_info)
+        user = _resolve_login_user(user_info)
+    except OAuthLoginError as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
+    except Exception:
+        logger.exception(f"{provider} 绑定用户失败")
+        return JsonResponse({"error": "登录失败，请联系管理员"}, status=400)
 
     auth.login(request, user)
     return redirect("/")
@@ -209,6 +259,8 @@ def oauth_bind(request, provider: str):
     """绑定 OAuth 账号到当前登录用户。"""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "请先登录"}, status=401)
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
 
     state = _save_state(request, provider)
     bind_redirect_uri = request.build_absolute_uri(
@@ -223,6 +275,8 @@ def oauth_bind_callback(request, provider: str):
     """OAuth 绑定回调处理。"""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "请先登录"}, status=401)
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
 
     state = request.GET.get("state", "")
     if not _verify_state(request, provider, state):
@@ -231,11 +285,14 @@ def oauth_bind_callback(request, provider: str):
     try:
         backend = get_auth_backend(provider)
         result = backend.authenticate(request.GET, "")
-    except Exception as e:
+    except Exception:
         logger.exception(f"{provider} 绑定失败")
-        return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"error": "绑定失败，请稍后重试"}, status=400)
 
-    _save_oauth_bind(request.user, result.user_info)
+    try:
+        _save_oauth_bind(request.user, result.user_info)
+    except OAuthLoginError as exc:
+        return JsonResponse({"error": str(exc)}, status=409)
 
     # 企业微信绑定后补推未读通知
     if provider == 'wecom':
@@ -289,6 +346,8 @@ def oauth_login_form(request, provider: str):
     """
     if request.method != "POST":
         return JsonResponse({"error": "仅支持 POST"}, status=405)
+    if not _provider_enabled(provider):
+        return JsonResponse({"error": "该登录方式未启用"}, status=400)
 
     import json
     try:
@@ -305,24 +364,19 @@ def oauth_login_form(request, provider: str):
     try:
         backend = get_auth_backend(provider)
         result = backend.authenticate({"username": username, "password": password})
-    except Exception as e:
+    except Exception:
         logger.exception(f"{provider} 表单登录失败")
-        return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"error": "用户名或密码错误"}, status=400)
 
     user_info = result.user_info
 
-    # 查找已有用户
-    user = None
     try:
-        user = User.objects.get(email=user_info.email) if user_info.email else None
-    except User.DoesNotExist:
-        pass
-
-    if user is None:
-        try:
-            user = User.objects.get(username=user_info.username)
-        except User.DoesNotExist:
-            user = _get_or_create_user(user_info)
+        user = _resolve_login_user(user_info)
+    except OAuthLoginError as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
+    except Exception:
+        logger.exception(f"{provider} 绑定用户失败")
+        return JsonResponse({"error": "登录失败，请联系管理员"}, status=400)
 
     auth.login(request, user)
     return JsonResponse({"status": "ok", "redirect": "/"})

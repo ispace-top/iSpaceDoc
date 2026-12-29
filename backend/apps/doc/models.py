@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -27,9 +29,11 @@ class Doc(models.Model):
     # v2.0 结构化绘图数据（思维导图 / Draw.io / Excalidraw）
     content_json = models.JSONField(null=True, blank=True, default=dict, verbose_name="结构化绘图数据")
     # 替代原 Project.role == 0 的公开访问开关
-    is_public = models.BooleanField(default=True, verbose_name="允许公开访问")
+    is_public = models.BooleanField(default=False, verbose_name="允许公开访问")
     # is_public=True 且密码非空 → 密码访问模式
     access_password = models.CharField(max_length=128, blank=True, default="", verbose_name="公开访问密码")
+    # 权限缓存版本（权限变更时自增，所有 worker 立即失效旧缓存）
+    perm_version = models.PositiveIntegerField(default=1, verbose_name='权限缓存版本')
     # 文档水印（从 Project 下放到 Doc）
     is_watermark = models.BooleanField(verbose_name="启用水印", default=False)
     watermark_type = models.IntegerField(verbose_name="水印样式", default=1)
@@ -104,7 +108,7 @@ class DocShare(models.Model):
     token = models.CharField(verbose_name="分享令牌",max_length=100,blank=True,null=True)
     doc = models.ForeignKey(Doc,on_delete=models.CASCADE)
     share_type = models.IntegerField(choices=((0,0),(1,1)),default=0)
-    share_value = models.CharField(max_length=10,verbose_name="访问口令",blank=True,null=True)
+    share_value = models.CharField(max_length=128,verbose_name="访问口令",blank=True,null=True)
     is_enable = models.BooleanField(default=True,verbose_name="是否启用")
     create_time = models.DateTimeField(auto_now_add=True)
 
@@ -176,6 +180,10 @@ class Attachment(models.Model):
     file_size = models.CharField(max_length=100,verbose_name="文件体积",blank=True,null=True)
     file_path = models.FileField(upload_to='attachment/%Y/%m/',verbose_name='存储路径')
     user = models.ForeignKey(User,on_delete=models.CASCADE,)
+    doc = models.ForeignKey(
+        'app_doc.Doc', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='attachments', verbose_name='所属文档',
+    )
     create_time = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -416,14 +424,34 @@ class BrowseHistory(models.Model):
         ]
 
 
+# OAuth 第三方绑定（原 models_v2，仅保留此项；v2 实验模型已移除）
+class IspOAuthBinding(models.Model):
+    """OAuth 绑定 — isp_oauth_bindings。
+
+    一个用户可以绑定多个第三方登录方式。
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="oauth_bindings", verbose_name="用户")
+    provider = models.CharField(max_length=32, verbose_name="提供者")
+    provider_user_id = models.CharField(max_length=256, verbose_name="第三方用户 ID")
+    provider_user_name = models.CharField(max_length=256, blank=True, default="", verbose_name="第三方用户名")
+    extra_data = models.JSONField(default=dict, verbose_name="额外数据")
+    bound_at = models.DateTimeField(auto_now_add=True, verbose_name="绑定时间")
+
+    class Meta:
+        db_table = "isp_oauth_bindings"
+        verbose_name = "OAuth 绑定"
+        verbose_name_plural = verbose_name
+        unique_together = ("provider", "provider_user_id")
+        indexes = [
+            models.Index(fields=["user", "provider"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} → {self.provider}:{self.provider_user_id}"
+
+
 # 导入 WebHook 模型（使其被 Django 迁移系统发现）
 from backend.apps.doc.webhook.models import WebHookConfig, WebHookDelivery  # noqa: E402, F401
 from backend.apps.doc.chunked_upload.models import ChunkedUpload  # noqa: E402, F401
-
-# v2.0 全新数据模型（isp_ 前缀表）
-from backend.apps.doc.models_v2 import (  # noqa: E402, F401
-    IspDocument, IspAttachment, IspImage, IspImageGroup,
-    IspDocPermission, IspComment, IspNotification,
-    IspUserProfile, IspOAuthBinding,
-    IspOrgNode, IspOrgUser, IspGroup, IspGroupMember,
-)

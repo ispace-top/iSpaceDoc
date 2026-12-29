@@ -10,7 +10,7 @@ import warnings
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.utils.datetime_safe import datetime
+from datetime import datetime
 from django.utils.encoding import force_str
 
 from haystack.backends import (
@@ -176,7 +176,7 @@ class WhooshSearchBackend(BaseSearchBackend):
                 self.index = self.storage.open_index(schema=self.schema)
             except index.EmptyIndexError:
                 self.index = self.storage.create_index(self.schema)
-            except:
+            except Exception:
                 self.index = self.storage.create_index(self.schema)
 
         self.setup_complete = True
@@ -881,7 +881,7 @@ class WhooshSearchBackend(BaseSearchBackend):
                 (list, tuple, set, dict, int, float, complex),
             ):
                 return converted_value
-        except:
+        except Exception:
             # If it fails (SyntaxError or its ilk) or we don't trust it,
             # continue on.
             pass

@@ -24,15 +24,34 @@ class AuditLogMiddleware(MiddlewareMixin):
 
     def process_response(self, request, response):
         audit_data = getattr(request, '_audit_log', None)
+        if audit_data is None and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+            # 自动审计所有成功的写请求，避免业务视图漏记审计日志
+            user = getattr(request, 'user', None)
+            status_code = getattr(response, 'status_code', 200)
+            if user and user.is_authenticated and status_code < 400:
+                action = {
+                    'POST': 'create', 'PUT': 'update', 'PATCH': 'update', 'DELETE': 'delete',
+                }.get(request.method, 'update')
+                path = (request.path or '')[:500]
+                audit_data = {
+                    'action': action,
+                    'target_type': 'request',
+                    'target_id': None,
+                    'detail': f'{request.method} {path} -> {status_code}',
+                }
         if audit_data and request.user and request.user.is_authenticated:
-            AuditLog.objects.create(
-                user=request.user,
-                action=audit_data.get('action', ''),
-                target_type=audit_data.get('target_type', ''),
-                target_id=audit_data.get('target_id'),
-                detail=audit_data.get('detail', ''),
-                ip_address=AuditLogMiddleware._get_ip(request),
-            )
+            try:
+                AuditLog.objects.create(
+                    user=request.user,
+                    action=audit_data.get('action', ''),
+                    target_type=audit_data.get('target_type', ''),
+                    target_id=audit_data.get('target_id'),
+                    detail=audit_data.get('detail', ''),
+                    ip_address=AuditLogMiddleware._get_ip(request),
+                )
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("写入审计日志失败")
         return response
 
     @staticmethod

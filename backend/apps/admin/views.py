@@ -6,7 +6,6 @@ from django.contrib.auth import authenticate,login,logout # 认证相关方法
 from django.contrib.auth.models import User # Django默认用户模型
 from django.contrib.auth.decorators import login_required # 登录需求装饰器
 from django.views.decorators.http import require_http_methods,require_GET,require_POST # 视图请求方法装饰器
-from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator,PageNotAnInteger,EmptyPage,InvalidPage # 后端分页
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
@@ -371,7 +370,7 @@ def send_email_test(request):
     msg_to = send_emailer  # 收件人邮箱
     try:
         sitename = SysSetting.objects.get(types="basic", name="site_name").value
-    except:
+    except Exception:
         sitename = "爱思文档"
     subject = "{sitename} - 邮箱配置测试".format(sitename=sitename)
     content = "此邮件由管理员配置【{sitename}】邮箱信息时发出！".format(sitename=sitename)
@@ -629,7 +628,7 @@ class AdminUserDetail(APIView):
             try:
                 User.objects.filter(id=id).update(**update_fields)
                 return Response({'code': 0, 'data': _('修改成功')})
-            except:
+            except Exception:
                 logger.exception("修改用户资料异常")
                 return Response({'code': 4, 'data': _('数据修改操作异常')})
 
@@ -793,8 +792,7 @@ class AdminDocHistoryDetail(APIView):
             id = request.data.get('id','')
             his = DocHistory.objects.filter(id=id).delete()
             return Response({'code':0})
-        except:
-
+        except Exception:
             return Response({'code':5,'data':_("系统异常")})
 
 
@@ -1051,7 +1049,7 @@ class AdminRegisterCodeApi(APIView):
             return Response({'code': 0, 'data': _('删除成功')})
         except ObjectDoesNotExist:
             return Response({'code': 1, 'data': _('注册码不存在')})
-        except:
+        except Exception:
             return Response({'code': 4, 'data': _('服务器处理异常')})
 
 
@@ -1354,7 +1352,7 @@ def admin_site_config(request):
                 defaults={'value': d['value'], 'types': d['type']}
             )
         return JsonResponse({'code':0})
-    except:
+    except Exception:
         logger.exception("更新站点设置出错")
         return JsonResponse({'code':2,'data':'更新出错'})
 
@@ -2929,7 +2927,6 @@ def admin_storage(request):
 
 
 # 基础设施配置读写 API
-@csrf_exempt
 @login_required
 @superuser_only
 def api_admin_infra_config(request):
@@ -3356,7 +3353,6 @@ def api_admin_auth_configs(request):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_auth_test(request, provider):
     """POST /admin/api/auth/test/<provider>/ — 测试认证后端连接是否可用。"""
     if provider not in _AUTH_PROVIDERS:
@@ -3413,7 +3409,7 @@ def api_admin_auth_test(request, provider):
 @superuser_only
 def api_admin_auth_bindings(request):
     """GET /admin/api/auth/bindings/ — 查询 OAuth 绑定记录（分页）。"""
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
     q_provider = request.GET.get('provider', '').strip()
     q_user = request.GET.get('user', '').strip()
     page = max(int(request.GET.get('page', 1)), 1)
@@ -3450,10 +3446,9 @@ def api_admin_auth_bindings(request):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_auth_unbind(request, bid):
     """DELETE /admin/api/auth/bindings/<id>/ — 解除 OAuth 绑定。"""
-    from backend.apps.doc.models_v2 import IspOAuthBinding
+    from backend.apps.doc.models import IspOAuthBinding
     if request.method != 'DELETE':
         return JsonResponse({'status': False, 'message': '仅支持 DELETE'}, status=405)
     try:
@@ -3614,7 +3609,6 @@ def _get_stub_channel_summary(channel_id):
 
 @login_required
 @superuser_only
-@csrf_exempt
 def api_admin_notification_channel_action(request, channel_id):
     """PUT /admin/api/notification/channels/<id>/ — 更新通道启用状态。
     POST /admin/api/notification/channels/<id>/test/ — 测试通道连接。

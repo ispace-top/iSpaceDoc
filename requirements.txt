@@ -2,7 +2,7 @@
 # ========================
 
 # ---- Django 核心 ----
-django==4.2.*  # LTS，Python 3.9+ 支持
+django==5.2.*  # LTS，Python 3.10+ 支持
 
 # ---- 基础通用库 ----
 whitenoise>=6.6
@@ -27,6 +27,8 @@ jieba==0.42.1  # 中文分词
 Markdown>=3.7
 mammoth>=1.8  # .docx 导入
 markdownify>=0.13  # HTML → Markdown 转换
+openpyxl>=3.1  # .xlsx 附件预览
+python-pptx>=0.6.23  # .pptx 附件预览
 
 # ---- PDF/导出 ----
 selenium>=4.25
@@ -36,23 +38,11 @@ webdriver_manager>=4.0
 qiniu>=7.14
 mysqlclient
 
-# ---- v2.0 新增依赖 ----
-# FastAPI + 异步
-fastapi==0.115.*
-uvicorn[standard]==0.34.*
-python-multipart==0.0.20
-# 数据库
-sqlalchemy[asyncio]==2.0.*
-asyncpg==0.30.*
-aiosqlite==0.20.*
-psycopg2-binary==2.9.*
-# Redis
+# ---- 异步任务 / 缓存 / 存储 / 搜索 ----
+# Redis（缓存/Celery broker）
 redis[hiredis]==5.2.*
-# JWT + 密码
-python-jose[cryptography]==3.3.*
-passlib[bcrypt]==1.7.*
-# 配置
-pydantic-settings==2.7.*
+# 数据库驱动（Django PostgreSQL）
+psycopg2-binary==2.9.*
 # 存储后端
 boto3==1.37.*
 oss2==2.19.*

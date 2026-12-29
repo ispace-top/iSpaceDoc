@@ -34,6 +34,16 @@
     <div class="setup-panel active" data-panel="1">
         <h3 class="setup-panel-title">{% trans "站点信息" %}</h3>
         <p class="setup-panel-desc">{% trans "设置您文档站点的基本信息" %}</p>
+        {% if setup_token_required %}
+        {% if setup_token_invalid %}
+        <div class="setup-error" style="display:flex;margin-bottom:16px;">{% trans "安装令牌缺失或无效：请粘贴容器启动日志中 First-time setup URL 的 token 参数。" %}</div>
+        {% endif %}
+        <div class="ispace-form-group">
+            <label class="ispace-form-label ispace-form-label-required">{% trans "安装令牌" %}</label>
+            <input type="text" id="setup_token" class="ispace-form-input ispace-form-input-lg" placeholder="{% trans '粘贴容器日志中的一次性安装令牌' %}" value="{{ initial_setup_token }}" autocomplete="off" spellcheck="false">
+            <div class="ispace-form-hint">{% trans "首次 Docker 部署时，安装令牌会打印在容器启动日志中；如果链接已带 ?token=... 会自动填入。" %}</div>
+        </div>
+        {% endif %}
         <div class="ispace-form-group">
             <label class="ispace-form-label ispace-form-label-required">{% trans "网站名称" %}</label>
             <input type="text" id="site_name" class="ispace-form-input ispace-form-input-lg" placeholder="{% trans '我的文档站点' %}" maxlength="64" autofocus>
@@ -547,7 +557,7 @@
 
         var resp = await fetch('/api/setup/check/', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+            headers: setupHeaders(),
             body: JSON.stringify({ step: currentStep, data: data })
         });
         var result = await resp.json();
@@ -579,6 +589,23 @@
     function getCsrf() {
         var cookie = document.cookie.match(/csrftoken=([^;]+)/);
         return cookie ? cookie[1] : '';
+    }
+
+    function getSetupToken() {
+        var input = document.getElementById('setup_token');
+        if (input && input.value.trim()) return input.value.trim();
+        var params = new URLSearchParams(window.location.search);
+        return params.get('token') || '';
+    }
+
+    function setupHeaders() {
+        var headers = {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrf()
+        };
+        var token = getSetupToken();
+        if (token) headers['X-Setup-Token'] = token;
+        return headers;
     }
 
     // 事件绑定
@@ -614,7 +641,7 @@
             data.test_connection = true;
             var resp = await fetch('/api/setup/check/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                headers: setupHeaders(),
                 body: JSON.stringify({ step: 3, data: data })
             });
             var result = await resp.json();
@@ -637,7 +664,7 @@
             try {
                 var resp = await fetch('/api/setup/install/', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                    headers: setupHeaders(),
                     body: JSON.stringify(formData)
                 });
                 var result = await resp.json();

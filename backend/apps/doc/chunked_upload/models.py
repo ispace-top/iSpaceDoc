@@ -1,6 +1,7 @@
 """分片上传数据模型。"""
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -24,6 +25,14 @@ class ChunkedUpload(models.Model):
     )
     storage_key = models.CharField(max_length=500, blank=True, default="", verbose_name="最终存储 Key")
     attachment_id = models.IntegerField(null=True, blank=True, verbose_name="附件记录 ID")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="chunked_uploads", verbose_name="上传用户",
+    )
+    doc = models.ForeignKey(
+        "app_doc.Doc", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="chunked_uploads", verbose_name="所属文档",
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="创建时间")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="更新时间")
 

@@ -65,7 +65,10 @@ def _resolve_debug():
 
 DEBUG = _resolve_debug()
 
-VERSIONS = '1.0.1'
+# 运行 Django 测试时不启用安装向导重定向（避免依赖本地安装标记文件）
+TESTING = ('test' in sys.argv) or ('pytest' in sys.argv[0].lower())
+
+VERSIONS = os.environ.get('ISDOC_VERSION', '1.0.1')
 
 ALLOWED_HOSTS_ENV = os.environ.get('ALLOWED_HOSTS')
 if ALLOWED_HOSTS_ENV:
@@ -74,7 +77,27 @@ if ALLOWED_HOSTS_ENV:
     else:
         ALLOWED_HOSTS = [h.strip() for h in ALLOWED_HOSTS_ENV.split(',') if h.strip()]
 else:
-    ALLOWED_HOSTS = CONFIG.get('site', 'allowed_hosts', fallback='localhost,127.0.0.1').split(',')
+    ALLOWED_HOSTS = [h.strip() for h in CONFIG.get('site', 'allowed_hosts', fallback='localhost,127.0.0.1').split(',') if h.strip()]
+
+# 安装引导令牌：生产/容器环境必须配置，防止首个访问者抢占超级管理员账号
+SETUP_TOKEN = (
+    os.environ.get('ISDOC_SETUP_TOKEN')
+    or CONFIG.get('site', 'setup_token', fallback='')
+).strip()
+
+# HTTPS 总开关：置为 true 时启用 SSL 跳转、HSTS、Secure Cookie，并信任反代 X-Forwarded-Proto
+ISDOC_HTTPS = (
+    os.environ.get('ISDOC_HTTPS', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    or CONFIG.getboolean('site', 'https', fallback=False)
+)
+# 单独强制 Secure Cookie（即使未启用 ISDOC_HTTPS）
+ISDOC_COOKIE_SECURE = os.environ.get('ISDOC_COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+# 是否允许 WebHook / URL 图片抓取访问内网地址（默认禁止，防 SSRF）
+ALLOW_PRIVATE_OUTBOUND = (
+    os.environ.get('ISDOC_ALLOW_PRIVATE_OUTBOUND', '').strip().lower()
+    in ('1', 'true', 'yes', 'on')
+)
 
 # Application definition
 
@@ -112,6 +135,8 @@ if LANGUAGE_FORCE:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.doc.middleware.SameOriginGuardMiddleware',
+        'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]
 else:
     MIDDLEWARE = [
@@ -127,6 +152,8 @@ else:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.doc.middleware.SameOriginGuardMiddleware',
+        'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]
 
 ROOT_URLCONF = 'backend.core.urls'
@@ -242,11 +269,10 @@ LOGIN_URL = 'login'
 
 LANGUAGE_CODE = CONFIG.get('locale','language',fallback='zh-hans')
 
-TIME_ZONE = CONFIG.get('local','timezone', fallback='Asia/Shanghai')
+TIME_ZONE = CONFIG.get('locale','timezone', fallback=CONFIG.get('local','timezone', fallback='Asia/Shanghai'))
 
 USE_I18N = True
 
-USE_L10N = True
 
 USE_TZ = False
 
@@ -266,7 +292,7 @@ SESSION_COOKIE_AGE = int(CONFIG.get('session','cookie_age',fallback=604800)) # �
 
 SESSION_EXPIRE_AT_BROWSER_CLOSE = CONFIG.getboolean('session','browser_close',fallback=False) # 浏览器关闭即关闭会话
 
-SESSION_COOKIE_SECURE = CONFIG.getboolean('session','cookie_secure',fallback=False) # 安全Cookie状态
+SESSION_COOKIE_SECURE = ISDOC_HTTPS or ISDOC_COOKIE_SECURE or CONFIG.getboolean('session','cookie_secure',fallback=False) # 安全Cookie状态
 
 SESSION_COOKIE_HTTPONLY = CONFIG.getboolean('session','cookie_httponly',fallback=True)
 
@@ -280,10 +306,18 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, 'frontend', 'static'), ]
 # Whitenoise — 静态文件服务（Docker uWSGI 生产环境；本地 runserver 由 Django 自带处理）
 MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
-# 生产环境启用 GZip / Brotli 压缩（不重命名文件，兼容硬编码路径）
+# 生产环境启用 GZip/Brotli 预压缩静态资源（Django 5.x 需通过 STORAGES 配置）
+# 说明：未启用 Manifest 哈希存储，因为 vendored MathJax/Vditor 源码缺少 source map，
+# 强制 manifest 会让 collectstatic 失败；缓存刷新继续依赖 ?version= 版本参数。
 if not DEBUG:
-    STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
     WHITENOISE_MAX_AGE = 604800  # 静态文件缓存 7 天（?version= 参数保证部署时刷新）
+    if not TESTING:
+        STORAGES = {
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {
+                "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+            },
+        }
 
 # 媒体文件
 MEDIA_URL = '/media/'
@@ -312,8 +346,14 @@ HAYSTACK_CONNECTIONS = {
     }
 }
 
+# 搜索索引更新是否异步执行（需要 Celery/Redis；默认同步，保证无 Redis 环境也能更新索引）
+SEARCH_INDEX_ASYNC = (
+    os.environ.get('ISDOC_SEARCH_INDEX_ASYNC', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    or CONFIG.getboolean('search', 'index_async', fallback=False)
+)
+
 # 当添加、修改、删除数据时，自动生成索引
-HAYSTACK_SIGNAL_PROCESSOR = 'haystack.signals.RealtimeSignalProcessor'
+HAYSTACK_SIGNAL_PROCESSOR = 'haystack.signals.BaseSignalProcessor'
 # 自定义高亮
 HAYSTACK_CUSTOM_HIGHLIGHTER = "backend.apps.doc.search.highlight.MyHighLighter"
 
@@ -338,13 +378,47 @@ try:
 except ImportError:
     pass
 
-X_FRAME_OPTIONS = CONFIG.get("x_frame","option",fallback='SAMEORIGIN')
+X_FRAME_OPTIONS = os.environ.get('ISDOC_X_FRAME_OPTIONS') or CONFIG.get("x_frame","option",fallback='SAMEORIGIN')
 
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
-CSRF_COOKIE_SECURE = CONFIG.getboolean('session','cookie_secure',fallback=False)
+# 安全响应头 CSP（设 ISDOC_CSP=off 可关闭；默认允许内联脚本/样式以兼容现有模板）
+_CSP_DEFAULT = (
+    "default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; "
+    "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+    "font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: http: https:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+)
+_csp_env = os.environ.get('ISDOC_CSP')
+if _csp_env is not None:
+    CONTENT_SECURITY_POLICY = '__off__' if _csp_env.strip().lower() == 'off' else _csp_env
+else:
+    CONTENT_SECURITY_POLICY = _CSP_DEFAULT
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = None
+# HTTPS 部署时的安全响应头（默认关闭以免本地 HTTP 开发环境不可用）
+if ISDOC_HTTPS:
+    SECURE_SSL_REDIRECT = os.environ.get('ISDOC_SSL_REDIRECT', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+    SECURE_HSTS_SECONDS = int(os.environ.get('ISDOC_HSTS_SECONDS', str(365 * 24 * 3600)))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = os.environ.get('ISDOC_HSTS_PRELOAD', '').strip().lower() in ('1', 'true', 'yes', 'on')
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+else:
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = int(os.environ.get('ISDOC_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
+# 单次普通请求体上限（文件上传走 multipart 不受此限制；避免无限大请求打内存）
+try:
+    DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+        os.environ.get('ISDOC_MAX_MEMORY_UPLOAD_BYTES', str(50 * 1024 * 1024))
+    )
+except ValueError:
+    DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
 
 # CSRF 可信来源
 csrf_str = CONFIG.get("csrf_origin","allow",fallback=[])

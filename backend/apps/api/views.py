@@ -21,10 +21,22 @@ from backend.apps.api.serializers_app import ImageSerializer
 from backend.apps.api.utils import remove_doc_tag
 from loguru import logger
 import time,hashlib
+import secrets
 import traceback,json
 import datetime
 
 # iSpaceDoc 基于用户的Token访问API模块
+
+def _get_request_token(request):
+    """优先从 Authorization/X-API-Token 读取 API Token，兼容旧版查询参数。"""
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.lower().startswith('token '):
+        return auth_header.split(' ', 1)[1].strip()
+    header_token = request.headers.get('X-API-Token', '').strip()
+    if header_token:
+        return header_token
+    return request.GET.get('token', '').strip()
+
 
 # 用户通过该url获取服务器时间戳，便于接口访问
 # url范例：http://127.0.0.1:8000/api/get_timestamp/
@@ -32,58 +44,65 @@ def get_timestamp(request):
     now_time = str(int(time.time()))
     return JsonResponse({'status':True,'data':now_time})
 
+def _safe_local_redirect(url: str) -> bool:
+    """只允许站内相对路径，防止开放重定向。"""
+    if not url or not url.startswith('/') or url.startswith('//') or '\\' in url:
+        return False
+    from urllib.parse import urlparse
+    parsed = urlparse(url)
+    return not parsed.scheme and not parsed.netloc
+
+
 def oauth0(request):
-    # url范例：http://127.0.0.1:8000/api/oauth0/?username=huyang&timestamp=1608797025&randstr=123adsfadf&hashstr=c171ce95ef3789d922cb6663c678c255&redirecturl=http%3A%2F%2F127.0.0.1%3A8000%2Fproject-1%2Fdoc-10%2F
+    # url范例：http://127.0.0.1:8000/api/oauth0/?username=huyang&timestamp=1608797025&randstr=123adsfadf&hashstr=...&redirecturl=%2Fdocs%2F
     if request.method == 'GET':
         try:
-            username = request.GET.get("username","")
-            timestamp = request.GET.get("timestamp","")
-            randstr = request.GET.get("randstr","")
-            hashstr = request.GET.get("hashstr","")
-            redirecturl = request.GET.get("redirecturl","/") 
-            if redirecturl == "" :
-                # 必须用判断的方式，否则url里提交redirecturl= 还是为空
-                redirecturl =  "/"                
-            if "" not in [username,timestamp,randstr,hashstr] :
-                # 都不为空，才验证哦
-                # 1 、验证timestamp的时效性
-                nowtime = int (time.time())
-                # 时间戳失效时间，默认为3600，可以改短，如30，严格点5秒，如果使用5秒，请求前，需要通过get_timestamp获取服务器时间戳，否则因为和服务器时间差导致无法验证通过
-                if (nowtime - int(timestamp)) > 3600 :                    
+            username = request.GET.get("username", "")
+            timestamp = request.GET.get("timestamp", "")
+            randstr = request.GET.get("randstr", "")
+            hashstr = request.GET.get("hashstr", "")
+            redirecturl = request.GET.get("redirecturl", "/") or "/"
+            if "" not in [username, timestamp, randstr, hashstr]:
+                # 1、时间戳双向校验（未来时间同样拒绝）
+                from django.core.cache import cache
+                nowtime = int(time.time())
+                try:
+                    ts = int(timestamp)
+                except (TypeError, ValueError):
+                    raise ValueError(_('时间戳无效'))
+                if abs(nowtime - ts) > 3600:
                     raise ValueError(_('链接已失效，请从合法路径访问，或联系管理员！'))
-                # 2、获取userid的Token
-                user = User.objects.get(username=username)                                
-                if user is None:
-                    raise ValueError(_('请求用户出错！'))
-                ID = user.id
-                State = user.is_active
-                if State == 1 and ID is not None:
-                    usertoken = UserToken.objects.get(user_id=ID)
-                    token = usertoken.token
-                else:
+                # 2、获取用户 Token
+                user = User.objects.get(username=username)
+                if not user.is_active:
                     raise ValueError(_('非法用户！'))
-            
-                # 3、 验证hash的正确性
-                final_str  =  str(randstr) + str(timestamp) + str(username) + token
-                md5 = hashlib.md5(final_str.encode("utf-8")).hexdigest()        # 不支持中文
-                if md5 == hashstr:
-                    # 用户验证成功                   
-                    login(request,user)
-                    from urllib.parse import unquote
-                    newurl = unquote(redirecturl)
-                    return redirect(newurl)
-                else:                    
+                token = UserToken.objects.get(user_id=user.id).token
+
+                # 3、验证 hash（常量时间比较）；randstr 一次性使用防重放
+                final_str = str(randstr) + str(timestamp) + str(username) + token
+                md5 = hashlib.md5(final_str.encode("utf-8")).hexdigest()
+                if not secrets.compare_digest(md5, hashstr):
                     raise ValueError(_('验证失败,可能是用户名或Token不正确!详情请联系管理员！'))
+                nonce_key = f'oauth0_nonce_{user.id}_{randstr}'
+                if not cache.add(nonce_key, 1, 3600):
+                    raise ValueError(_('链接已被使用，请重新获取'))
+                from urllib.parse import unquote
+                newurl = unquote(redirecturl)
+                if not _safe_local_redirect(newurl):
+                    raise ValueError(_('跳转地址不合法'))
+                login(request, user)
+                return redirect(newurl)
             else:
-                raise ValueError(_('关键字验证失败，请联系管理员！部分关键字为空'))
+                raise ValueError(_('关键字验证失败，请联系管理员!部分关键字为空'))
         except ValueError as e:
             errormsg = e
             return render(request, 'app_api/api404.html', locals())
-        except :
+        except Exception:
+            logger.exception("oauth0 认证异常")
             errormsg = _("API接口运行出错！")
             return render(request, 'app_api/api404.html', locals())
     else:
-        return JsonResponse({'status':False,'data':'Nothing Here'}) 
+        return JsonResponse({'status': False, 'data': 'Nothing Here'})
 
 
 # Token管理页面
@@ -95,16 +114,14 @@ def manage_token(request):
             token = UserToken.objects.get(user=request.user).token # 查询用户Token
         except ObjectDoesNotExist:
             token = _('你还没有生成过Token！')
-        except:
+        except Exception:
             if settings.DEBUG:
                 logger.exception(_("Token管理页面异常"))
         return render(request,'app_api/manage_token.html',locals())
     elif request.method == 'POST':
         try:
             user = request.user
-            now_time =str(time.time())
-            string = 'user_{}_time_{}'.format(user,now_time).encode('utf-8')
-            token_str = hashlib.sha224(string).hexdigest()
+            token_str = secrets.token_hex(32)
             user_token = UserToken.objects.filter(user=user)
             if user_token.exists():
                 UserToken.objects.get(user=user).delete()
@@ -113,14 +130,14 @@ def manage_token(request):
                 token=token_str
             )
             return JsonResponse({'status':True,'data':token_str})
-        except:
+        except Exception:
             logger.exception(_("用户Token生成异常"))
             return JsonResponse({'status':False,'data':_('生成出错，请重试！')})
 
 
 # 检查用户Token
 def check_token(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     try:
         token = UserToken.objects.get(token=token)
         user = token.user
@@ -130,14 +147,17 @@ def check_token(request):
             'user_type': 'admin' if user.is_superuser else 'user',  # 用户类型
         }
         return JsonResponse({'status':True,'data':data})
-    except:
+    except Exception:
         return JsonResponse({'status':False})
 
 # 获取文档列表（原文集文档列表，现改为获取用户自己的文档）
 def get_docs(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     sort = request.GET.get('sort',0)
-    limit = request.GET.get('limit', 10)
+    try:
+        limit = max(1, min(int(request.GET.get('limit', 10)), 100))
+    except (TypeError, ValueError):
+        limit = 10
     if sort == '1':
         sort = '-'
     else:
@@ -175,14 +195,14 @@ def get_docs(request):
         return JsonResponse({'status': True, 'data': doc_list})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token获取文档列表异常"))
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
 
 # 获取文档层级列表
 def get_level_docs(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     try:
         token = UserToken.objects.get(token=token)
         pid = request.GET.get('pid', 0)
@@ -239,16 +259,19 @@ def get_level_docs(request):
         return JsonResponse({'status': True, 'data': doc_list, 'total': doc_cnt})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token获取文档层级异常"))
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
 # 获取个人所有文档列表
 def get_self_docs(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     sort = request.GET.get('sort',0)
     kw = request.GET.get('kw','')
-    limit = request.GET.get('limit', 10)
+    try:
+        limit = max(1, min(int(request.GET.get('limit', 10)), 100))
+    except (TypeError, ValueError):
+        limit = 10
     if sort == '1':
         sort = '-'
     else:
@@ -292,7 +315,7 @@ def get_self_docs(request):
         return JsonResponse({'status': True, 'data': doc_list})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception("token获取文档列表异常")
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
@@ -300,7 +323,7 @@ def get_self_docs(request):
 
 # 获取单篇文档
 def get_doc(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     try:
         token = UserToken.objects.get(token=token)
         did = request.GET.get('did', '')
@@ -322,18 +345,23 @@ def get_doc(request):
         return JsonResponse({'status': True, 'data': item})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception("token获取文集异常")
         return JsonResponse({'status': False, 'data': _('系统异常')})
 
 
 # 获取文档上下篇文档
 def get_doc_previous_next(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     try:
         token = UserToken.objects.get(token=token)
         did = request.GET.get('did', '')
-        doc = Doc.objects.get(id=did)
+        doc = Doc.objects.get(id=did, is_deleted=False)
+        from backend.apps.doc.services import PermissionService
+        if (doc.create_user_id != token.user.id and not doc.is_public
+                and PermissionService.get_effective_permission(token.user, doc) is None
+                and not token.user.is_superuser):
+            return JsonResponse({'status': False, 'data': '无权访问此文档'}, status=403)
         try:
             previous_doc = find_doc_previous(did)
             previous_doc_id = previous_doc.id
@@ -357,7 +385,7 @@ def get_doc_previous_next(request):
 @require_http_methods(['GET','POST'])
 @csrf_exempt
 def create_doc(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     content_type = request.headers.get('Content-Type', '').lower()
     if 'json' in content_type:
         try:
@@ -399,7 +427,7 @@ def create_doc(request):
         return JsonResponse({'status': True, 'data': doc.id})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token创建文档异常"))
         return JsonResponse({'status':False,'data':_('系统异常')})
 
@@ -407,7 +435,7 @@ def create_doc(request):
 @require_http_methods(['GET','POST'])
 @csrf_exempt
 def modify_doc(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     content_type = request.headers.get('Content-Type', '').lower()
     if 'json' in content_type:
         try:
@@ -454,7 +482,7 @@ def modify_doc(request):
         return JsonResponse({'status': True, 'data': 'ok'})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': 'token无效'})
-    except:
+    except Exception:
         logger.exception("token修改文档异常")
         return JsonResponse({'status':False,'data':'系统异常'})
     
@@ -466,7 +494,7 @@ def upload_img(request):
     # {"success": 0, "message": "出错信息"}
     # {"success": 1, "url": "图片地址"}
     ##################
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     content_type = request.headers.get('Content-Type', '').lower()
     if 'json' in content_type:
         try:
@@ -492,7 +520,7 @@ def upload_img(request):
         # return HttpResponse(json.dumps(result), content_type="application/json")
     except ObjectDoesNotExist:
         return JsonResponse({'success': 0, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.exception(_("token上传图片异常"))
         return JsonResponse({'success':0,'data':_('上传出错')})
 
@@ -500,7 +528,7 @@ def upload_img(request):
 @csrf_exempt
 @require_http_methods(['GET','POST'])
 def upload_img_url(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     url_img = request.POST.get('url','')
     try:
         # 验证Token
@@ -516,7 +544,7 @@ def upload_img_url(request):
             return JsonResponse({'status': False, 'data': _('用户无权限操作')})
     except ObjectDoesNotExist:
         return JsonResponse({'success': 0, 'data': _('token无效')})
-    except:
+    except Exception:
         logger.error(_("token上传url图片异常"))
         return JsonResponse({'success':0,'data':_('上传出错')})
 
@@ -525,12 +553,17 @@ def upload_img_url(request):
 @require_http_methods(['POST'])
 def upload_attachment(request):
     attachment = request.FILES.get('attachment_upload', None)
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     try:
         token = UserToken.objects.get(token=token)
         if not (token.user.is_writer and token.user.writer_value[3] == '1'):
             return JsonResponse({'status': False, 'data': _('用户无权限操作')})
-        result = handle_attachment_upload(attachment, token.user, request)
+        from backend.apps.doc.attachment_access import doc_for_upload
+        doc_id = request.POST.get('doc_id') or request.GET.get('doc_id') or ''
+        doc, doc_error = doc_for_upload(token.user, doc_id)
+        if doc_error:
+            return JsonResponse({'status': False, 'data': doc_error}, status=403)
+        result = handle_attachment_upload(attachment, token.user, request, doc=doc)
         return JsonResponse({'status': result['status'], 'data': result['data']})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': _('token无效')})
@@ -542,7 +575,7 @@ def upload_attachment(request):
 @csrf_exempt
 @require_http_methods(['GET','POST'])
 def delete_doc(request):
-    token = request.GET.get('token', '')
+    token = _get_request_token(request)
     content_type = request.headers.get('Content-Type', '').lower()
     if 'json' in content_type:
         try:
@@ -568,6 +601,6 @@ def delete_doc(request):
             return JsonResponse({'status':False,'data':'非法请求'})
     except ObjectDoesNotExist:
         return JsonResponse({'status': False, 'data': 'token无效'})
-    except:
+    except Exception:
         logger.exception("token修改文档异常")
         return JsonResponse({'status':False,'data':'系统异常'})

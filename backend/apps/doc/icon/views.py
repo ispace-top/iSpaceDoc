@@ -6,7 +6,6 @@ import uuid
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 
 from .catalog import search_icons
 
@@ -54,7 +53,6 @@ def icon_categories(request):
 # ================================================================
 
 @login_required
-@csrf_exempt
 def custom_icon_upload(request):
     """上传自定义 SVG 图标。
 
@@ -103,7 +101,6 @@ def custom_icon_upload(request):
 
 
 @login_required
-@csrf_exempt
 def custom_icon_delete(request, icon_id: str):
     """删除自定义 SVG 图标。
 

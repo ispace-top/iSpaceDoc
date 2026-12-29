@@ -15,7 +15,8 @@ window.iSpaceDoc.DocSettings = (() => {
   var _roleChanged = false;  // 访问模式是否发生变化
   var _syncChildrenDirty = false;  // “同步到所有子文档”复选框是否变化
   var _currentIsPublic = true;  // 当前 is_public 值
-  var _currentAccessPassword = '';  // 当前访问密码
+  var _currentAccessPassword = '';  // 本次输入的访问密码（不回显历史值）
+  var _hasAccessPassword = false;  // 是否已设置访问密码
 
   var PERM_OPTIONS = [
     { value: 'view', label: '仅查看' },
@@ -174,6 +175,7 @@ window.iSpaceDoc.DocSettings = (() => {
     _roleChanged = false;
     _currentIsPublic = true;
     _currentAccessPassword = '';
+    _hasAccessPassword = false;
     ensureModal();
     modal.classList.add('ispace-active');
     document.body.style.overflow = 'hidden';
@@ -204,6 +206,7 @@ window.iSpaceDoc.DocSettings = (() => {
     _roleChanged = false;
     _currentIsPublic = true;
     _currentAccessPassword = '';
+    _hasAccessPassword = false;
     _pendingChanges = {};
     _originalPermissions = [];
     _selectedTargets = {};
@@ -305,10 +308,12 @@ window.iSpaceDoc.DocSettings = (() => {
       .then(function(data) {
         if (data.status !== undefined && data.status) {
           _currentIsPublic = data.is_public;
-          _currentAccessPassword = data.access_password || '';
+          _hasAccessPassword = !!data.has_access_password;
+          _currentAccessPassword = '';
         } else if (data.code === 0 && data.data) {
           _currentIsPublic = data.data.is_public;
-          _currentAccessPassword = data.data.access_password || '';
+          _hasAccessPassword = !!data.data.has_access_password;
+          _currentAccessPassword = '';
         }
         _updateRoleSelectorUI();
       })
@@ -319,7 +324,7 @@ window.iSpaceDoc.DocSettings = (() => {
     var mappedRole;
     if (!_currentIsPublic) {
       mappedRole = 'restricted';
-    } else if (_currentAccessPassword) {
+    } else if (_hasAccessPassword) {
       mappedRole = 'password';
     } else {
       mappedRole = 'public';
@@ -330,7 +335,7 @@ window.iSpaceDoc.DocSettings = (() => {
     if (pwdWrap) {
       pwdWrap.style.display = mappedRole === 'password' ? '' : 'none';
       var pwdInput = document.getElementById('ds-access-pwd');
-      if (pwdInput && _currentAccessPassword) pwdInput.value = _currentAccessPassword;
+      if (pwdInput) pwdInput.value = '';
     }
     _toggleDetailPanel(mappedRole);
     _updateRoleHighlight(mappedRole);
@@ -341,12 +346,12 @@ window.iSpaceDoc.DocSettings = (() => {
     if (!radio) return;
     var newMappedRole = radio.value;
     // Determine if role actually changed
-    var currentMappedRole = (!_currentIsPublic ? 'restricted' : (_currentAccessPassword ? 'password' : 'public'));
+    var currentMappedRole = (!_currentIsPublic ? 'restricted' : (_hasAccessPassword ? 'password' : 'public'));
     _roleChanged = newMappedRole !== currentMappedRole;
     var pwdInput = document.getElementById('ds-access-pwd');
-    if (newMappedRole === 'password' && pwdInput && pwdInput.value !== _currentAccessPassword) {
+    if (newMappedRole === 'password' && pwdInput && pwdInput.value.trim() !== '') {
       _roleChanged = true;
-    } else if (newMappedRole !== 'password' && _currentAccessPassword) {
+    } else if (newMappedRole !== 'password' && _hasAccessPassword) {
       _roleChanged = true;
     }
     _toggleDetailPanel(newMappedRole);
@@ -1027,7 +1032,8 @@ window.iSpaceDoc.DocSettings = (() => {
         _syncChildrenDirty = false;
         if (accessResult && accessOk) {
           _currentIsPublic = newIsPublic;
-          _currentAccessPassword = newPassword;
+          _currentAccessPassword = '';
+          _hasAccessPassword = newRole === 'password' && !!newPassword;
         }
         _updateSaveBtnForSelection();
         loadPermissions();
@@ -1053,7 +1059,7 @@ window.iSpaceDoc.DocSettings = (() => {
         }
         // Restore save button after success
         if (btn) { btn.disabled = false; btn.textContent = '保存更改'; }
-        var currentMapped = (!_currentIsPublic ? 'restricted' : (_currentAccessPassword ? 'password' : 'public'));
+        var currentMapped = (!_currentIsPublic ? 'restricted' : (_hasAccessPassword ? 'password' : 'public'));
         _updateRoleHighlight(currentMapped);
       })
       .catch(function() {

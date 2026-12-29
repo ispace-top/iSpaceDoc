@@ -36,7 +36,7 @@ def fileSizeFormat(size, is_disk=False, precision=2):
             r = '{}{}'.format(round(size, precision),i)
             return r
 
-def handle_attachment_upload(attachment, user, request):
+def handle_attachment_upload(attachment, user, request, doc=None):
     if not attachment:
         return {'status': False, 'data': _('无效文件')}
 
@@ -99,7 +99,8 @@ def handle_attachment_upload(attachment, user, request):
             file_name=attachment_name,
             file_size=attachment_size,
             file_path=attachment,
-            user=user
+            user=user,
+            doc=doc,
         )
         return {'status': True, 'data': {'name': attachment_name, 'url': a.file_path.name}}
     except Exception as e:

@@ -69,6 +69,12 @@ app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
+    imports=(
+        "backend.tasks.webhook",
+        "backend.tasks.search",
+        "backend.tasks.scheduled",
+        "backend.tasks.email",
+    ),
 )
 
 app.autodiscover_tasks(["backend.tasks"])

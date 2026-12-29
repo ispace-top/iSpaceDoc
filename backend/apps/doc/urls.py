@@ -15,6 +15,7 @@ urlpatterns = [
     path('comments/inline/<int:comment_id>/delete/', views.delete_inline_comment, name='delete_inline_comment'),  # 删除划词评论
     #################文档相关
     path('documents/<int:doc_id>/', views.doc_id, name="doc_id"),  # 文档浏览页(通过文档ID)
+    path('documents/<int:doc_id>/unlock/', views.unlock_document, name='unlock_doc'),  # 验证文档访问密码
     path('documents/create/', views.create_new_document, name="create_doc"),  # 新建文档
     path('documents/<int:doc_id>/edit/', views.edit_existing_document, name="modify_doc"),  # 修改文档
     path('documents/delete/',views.remove_document,name="del_doc"), # 删除文档
@@ -150,7 +151,6 @@ urlpatterns = [
     path('api/storage/upload-progress/<str:upload_id>/', storage_views.upload_progress_stream, name='storage_upload_progress'),
     path('api/storage/process-image/', storage_views.process_image_url, name='storage_process_image'),
     #################v2.0 REST API（必须在具体路由之后）
-    path('api/', include('backend.apps.doc.api_v2.router')),  # v2.0 统一 REST API
     #################向后兼容重定向（旧版 /docs/ → 新版 /pages/）
     re_path(r'^docs/(?P<pro_id>\d+)/(?P<doc_id>\d+)/comments/$', RedirectView.as_view(pattern_name='doc_comments', permanent=True)),
     re_path(r'^docs/(?P<doc_id>\d+)/comments/$', RedirectView.as_view(pattern_name='doc_comments_v2', permanent=True)),

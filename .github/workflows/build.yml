@@ -28,7 +28,8 @@ jobs:
             type=ref,event=branch
             type=ref,event=tag
             type=sha,prefix={{branch}}-
-            type=raw,value=latest,enable={{is_default_branch}}
+            # latest 仅由 Release 工作流在正式（非预发布）release 时更新；
+            # main 推送只生成 main / main-<sha>，避免开发中代码被当成正式版 latest。
 
       - name: Login to DockerHub
         if: github.event_name != 'pull_request'
