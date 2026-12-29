@@ -43,7 +43,7 @@ fi
 _SETUP_TOKEN_RAW="${ISDOC_SETUP_TOKEN:-}"
 case "$_SETUP_TOKEN_RAW" in
     off|Off|OFF|false|False|0|disabled|disable|none)
-        # 显式关闭：仅适用于本机/可信内网的快速体验部署（如 lite compose 仅绑定 127.0.0.1）
+        # 显式关闭：仅适用于本机/可信内网的快速体验部署，需自行限制端口绑定
         unset ISDOC_SETUP_TOKEN
         echo "WARNING: setup token disabled by ISDOC_SETUP_TOKEN=${_SETUP_TOKEN_RAW}; do NOT expose this instance to untrusted networks before installation completes."
         ;;
@@ -55,11 +55,32 @@ case "$_SETUP_TOKEN_RAW" in
         ISDOC_SETUP_TOKEN="$(cat "$SETUP_TOKEN_FILE")"
         export ISDOC_SETUP_TOKEN
         echo "Setup token saved to ${SETUP_TOKEN_FILE}"
+        echo "======================================================================"
+        echo " iSpaceDoc 首次安装令牌"
+        echo "----------------------------------------------------------------------"
+        echo " 安装令牌: ${ISDOC_SETUP_TOKEN}"
+        echo " 安装地址: /setup/?token=${ISDOC_SETUP_TOKEN}"
+        echo " 本机访问（默认端口 8000）: http://127.0.0.1:8000/setup/?token=${ISDOC_SETUP_TOKEN}"
+        echo "----------------------------------------------------------------------"
+        echo " 使用说明："
+        echo "   1. 打开上面的安装地址会自动填入令牌；也可以直接打开 /setup/，"
+        echo "      在弹出的“安装令牌”输入框中手动粘贴上面的令牌。"
+        echo "   2. 令牌同时保存在容器内 /app/iSpaceDoc/data/.setup_token"
+        echo "   3. 以后再次查看本提示："
+        echo "      docker logs <容器名> 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'"
+        echo "   4. 安装完成后令牌即失效，无需再次使用。"
+        echo "======================================================================"
         echo "First-time setup URL: /setup/?token=${ISDOC_SETUP_TOKEN}"
         ;;
     *)
         export ISDOC_SETUP_TOKEN
         echo "Using custom setup token from ISDOC_SETUP_TOKEN environment variable."
+        echo "======================================================================"
+        echo " iSpaceDoc 首次安装令牌（来自 ISDOC_SETUP_TOKEN 环境变量）"
+        echo " 安装地址: /setup/?token=${ISDOC_SETUP_TOKEN}"
+        echo " 也可直接打开 /setup/，在“安装令牌”输入框中手动粘贴该令牌。"
+        echo " 安装完成后令牌即失效。"
+        echo "======================================================================"
         ;;
 esac
 

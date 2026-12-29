@@ -53,12 +53,62 @@ docker run -d \
   wapedkj/ispace-doc:latest
 ```
 
-> **首次安装令牌**：轻量 Compose 默认 `ISDOC_SETUP_TOKEN=off` 且只绑定 `127.0.0.1:8000`，适用于本机个人快速体验，直接打开
-> `http://127.0.0.1:8000/` 按向导安装即可。若使用 `docker run` 或对局域网/公网开放端口，请使用自动生成令牌
-> （查看 `docker logs <容器> | grep "First-time setup URL"`）或显式设置 `-e ISDOC_SETUP_TOKEN=<随机令牌>`；
-> 不要在未设置令牌的情况下把首次安装实例暴露到不可信网络。
+### 2.2 首次安装（从终端日志获取令牌）
 
-### 2.2 数据持久化
+容器首次启动时会自动生成一个随机**安装令牌**，并在终端日志中打印安装地址。安装向导第 1 步需要
+在「安装令牌」输入框中手动填入这个令牌（直接打开带 `token` 的链接会自动填入）。
+
+```bash
+docker compose -f docker-compose.lite.yml up -d
+docker compose -f docker-compose.lite.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+```
+
+日志示例：
+
+```text
+======================================================================
+ iSpaceDoc 首次安装令牌
+----------------------------------------------------------------------
+ 安装令牌: <随机令牌>
+ 安装地址: /setup/?token=<随机令牌>
+ 本机访问: http://127.0.0.1:8000/setup/?token=<随机令牌>
+----------------------------------------------------------------------
+ 使用说明：
+   1. 打开上面的安装地址会自动填入令牌；也可以直接打开 /setup/，
+      在弹出的“安装令牌”输入框中手动粘贴上面的令牌。
+   2. 令牌同时保存在容器内 /app/iSpaceDoc/data/.setup_token
+   3. 以后再次查看本提示：
+      docker logs <容器名> 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+   4. 安装完成后令牌即失效，无需再次使用。
+======================================================================
+First-time setup URL: /setup/?token=<随机令牌>
+```
+
+也可以用以下任一方式获取令牌：
+
+```bash
+# 只取安装地址
+docker compose -f docker-compose.lite.yml logs app | grep "First-time setup URL"
+
+# 直接读取容器内持久化的令牌文件
+docker compose -f docker-compose.lite.yml exec app cat /app/iSpaceDoc/data/.setup_token
+
+# docker run 且 bind mount 了数据目录时，令牌文件在宿主机
+cat ~/ispacedoc/data/.setup_token
+```
+
+打开 `http://<服务器地址>:8000/setup/`，在第 1 步粘贴令牌后按向导完成站点、数据库和管理员配置。
+首次访问根路径 `/` 会自动跳转到 `/setup/`，同样在页面中手动填入令牌。
+
+注意：
+
+- 安装状态写入数据库，完成后 `/setup/` 返回 404，重启或重建容器不会重新开放安装向导；令牌随即失效。
+- 如果提示「安装令牌无效或缺失」，请重新执行上面的日志命令，确认复制的是当前容器输出的令牌。
+- 如需固定令牌，可在 `.env` 设置 `ISDOC_SETUP_TOKEN=<随机字符串>`（`docker run` 用 `-e ISDOC_SETUP_TOKEN=...`）。
+- `ISDOC_SETUP_TOKEN=off` 可显式关闭令牌校验并打印安全警告，**仅建议本机或严格隔离的可信内网使用**，
+  同时应把端口限制在回环/内网地址；不要把关闭令牌的首次安装实例暴露到公网。
+
+### 2.3 数据持久化
 
 | 宿主机路径 | 容器内路径 | 内容 |
 |-----------|-----------|------|
@@ -67,7 +117,7 @@ docker run -d \
 | `~/ispacedoc/log` | `/app/iSpaceDoc/log` | 应用日志 |
 | `~/ispacedoc/whoosh_index` | `/app/iSpaceDoc/whoosh_index` | 搜索索引 |
 
-### 2.3 DEBUG 配置
+### 2.4 DEBUG 配置
 
 轻量模式默认使用 `config-lite.ini`，`debug = False`。静态文件由 Whitenoise 中间件在构建时预收集并提供服务。
 
@@ -131,18 +181,32 @@ docker-compose -f docker-compose.yml up -d --build
 
 ### 3.3 首次安装（重要）
 
-容器首次启动时会在日志中输出一次性安装地址：
+全栈模式与轻量模式一样：容器首次启动时自动生成随机安装令牌，并在终端日志打印带分隔线的提示
+「iSpaceDoc 首次安装令牌」，其中包含令牌、`/setup/?token=<随机令牌>` 安装地址以及手动填入说明。
 
 ```bash
+cd config/docker
+
+# 查看完整的首次安装令牌提示（同时给出容器内令牌文件位置）
+docker compose -f docker-compose.deploy.yml logs app 2>&1 | grep -A15 'iSpaceDoc 首次安装令牌'
+
+# 只取安装地址
 docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup URL"
 # First-time setup URL: /setup/?token=<随机令牌>
+
+# 或直接读取容器内持久化的令牌文件
+docker compose -f docker-compose.deploy.yml exec app cat /app/iSpaceDoc/data/.setup_token
 ```
 
-访问 `http://<你的域名>:8000/setup/?token=<随机令牌>` 完成安装。
-如果已经打开 `/setup/` 但未携带令牌，页面第 1 步会提供「安装令牌」输入框，直接粘贴容器日志里的令牌即可。
-全栈模式默认 `ISDOC_SETUP_TOKEN` 留空 → 自动生成令牌；可在 `.env` 中设置自定义令牌，或显式设为 `off` 关闭（仅建议可信内网/本机使用，并同步限制端口绑定）。
-安装完成后状态写入数据库，**重启/重建容器不会重新开放安装向导**；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
-本地开发未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
+打开 `http://<你的域名>:8000/setup/`，在安装向导第 1 步的「安装令牌」输入框中粘贴令牌，再按向导完成安装；
+也可以直接打开日志中的 `/setup/?token=<随机令牌>` 自动填入。首次访问根路径会跳转到不带令牌的 `/setup/`，
+此时手动粘贴令牌即可，不会出现无法继续的死路。
+
+- 全栈模式默认 `ISDOC_SETUP_TOKEN` 留空 → 自动生成令牌；可在 `.env` 中设置自定义令牌，或显式设为 `off` 关闭
+  （仅建议可信内网/本机使用，并同步限制端口绑定；关闭时启动日志会打印安全警告）。
+- 安装完成后状态写入数据库，**重启或重建容器不会重新开放安装向导**，令牌随即失效；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
+- 提示「安装令牌无效或缺失」时，请重新查看当前容器日志并复制最新令牌。
+- 本地开发（`runserver`）未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
 
 ### 3.4 HTTPS 与反向代理
 
