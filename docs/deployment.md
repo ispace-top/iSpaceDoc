@@ -134,6 +134,7 @@ docker compose -f docker-compose.deploy.yml logs app | grep "First-time setup UR
 ```
 
 访问 `http://<你的域名>:8000/setup/?token=<随机令牌>` 完成安装。
+如果已经打开 `/setup/` 但未携带令牌，页面第 1 步会提供「安装令牌」输入框，直接粘贴容器日志里的令牌即可。
 安装完成后状态写入数据库，**重启/重建容器不会重新开放安装向导**；任何情况下都不能通过安装接口修改已存在的超级管理员或同名用户。
 本地开发未设置 `ISDOC_SETUP_TOKEN` 时不需要令牌，但仍受「已存在超管/安装标记」保护。
 

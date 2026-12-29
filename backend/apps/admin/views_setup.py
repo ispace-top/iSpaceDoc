@@ -11,7 +11,6 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.db import connection, DatabaseError
-from django.http import HttpResponse
 from django.http.response import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
@@ -43,13 +42,6 @@ def _check_setup_token(request, data=None):
     return secrets.compare_digest(expected, provided)
 
 
-def _token_forbidden():
-    return HttpResponse(
-        '安装令牌无效或缺失，请使用带 ?token=... 的安装链接访问。',
-        status=403, content_type='text/plain; charset=utf-8',
-    )
-
-
 # ========== 前端页面 ==========
 
 @require_GET
@@ -58,11 +50,12 @@ def setup_index(request):
     if _is_installed():
         from django.http import Http404
         raise Http404
-    if not _check_setup_token(request):
-        return _token_forbidden()
+    token_required = bool(getattr(settings, 'SETUP_TOKEN', ''))
     return render(request, 'setup/index.html', {
         'step': 1,
-        'setup_token_required': bool(getattr(settings, 'SETUP_TOKEN', '')),
+        'setup_token_required': token_required,
+        'setup_token_invalid': token_required and not _check_setup_token(request),
+        'initial_setup_token': _provided_setup_token(request),
     })
 
 

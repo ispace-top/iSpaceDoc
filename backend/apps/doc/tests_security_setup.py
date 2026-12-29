@@ -98,9 +98,16 @@ class SetupInstallerSecurityTests(TestCase):
         self.assertFalse(user.is_superuser)
         self.assertTrue(user.check_password('victim-old-pass'))
 
-    def test_setup_page_and_check_require_token(self):
-        self.assertEqual(self.client.get('/setup/').status_code, 403)
-        self.assertEqual(self.client.get('/setup/?token=wrong').status_code, 403)
+    def test_setup_page_allows_token_entry_but_api_requires_token(self):
+        # 首次访问根路径会被重定向到 /setup/（无令牌），页面必须提供令牌输入框而不是 403 死路
+        resp = self.client.get('/setup/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="setup_token"')
+        self.assertNotContains(resp, 'setup-secret-token')
+        # 错误令牌仍可打开页面并在步骤1提示，但 API 调用必须被拒绝
+        resp = self.client.get('/setup/?token=wrong')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="setup_token"')
         self.assertEqual(self.client.get('/setup/?token=setup-secret-token').status_code, 200)
         resp = self.client.post(
             '/api/setup/check/', data={'step': 1, 'data': {'site_name': 'x'}},
