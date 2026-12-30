@@ -2,9 +2,13 @@
 {% load doc_filter %}
 {% load static %}{% load i18n %}
 
-{% block title %}{% trans "个人中心" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
+{% block title %}{% if workspace_title %}{{ workspace_title }}{% else %}{% trans "个人中心" %}{% endif %} - {{ site_name|default:"爱思文档" }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
+{% block breadcrumb %}
+{% if workspace_title %}
+<span class="hf-header-crumb"><span>{% trans "工作区" %}</span><span class="sep">/</span><span class="current">{{ workspace_title }}</span></span>
+{% endif %}
+{% endblock %}
 {% block body_class %}ispace-page-body{% endblock %}
 {% block layout_class %}ispace-hf-shell{% endblock %}
 
@@ -17,6 +21,14 @@
 {% if site_sub_name %}<span class="ispace-header-subtitle">{{ site_sub_name }}</span>{% endif %}
 {% else %}
 {{ block.super }}
+{% endif %}
+{% endblock %}
+
+{% block header_actions_extra %}
+{% if user.is_authenticated %}
+<a href="/?create=1" class="hf-header-create" aria-label="{% trans '新建文档' %}" title="{% trans '新建文档' %}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</a>
 {% endif %}
 {% endblock %}
 
@@ -424,6 +436,7 @@
 {% endblock %}
 
 {% block content %}
+{% if not is_workspace_tab %}
 <div class="uc-top">
     <div class="uc-top-head">
         <p class="hf-kicker">{% trans "我的空间" %}</p>
@@ -434,17 +447,14 @@
         <a href="?tab=security" class="uc-tab {% if current_tab == 'security' %}is-active{% endif %}" data-tab="security"{% if current_tab == 'security' %} aria-current="page"{% endif %}>{% trans "账号安全" %}</a>
         <a href="?tab=notifications" class="uc-tab {% if current_tab == 'notifications' %}is-active{% endif %}" data-tab="notifications"{% if current_tab == 'notifications' %} aria-current="page"{% endif %}>{% trans "站内通知" %}</a>
         <a href="?tab=notify" class="uc-tab {% if current_tab == 'notify' %}is-active{% endif %}" data-tab="notify"{% if current_tab == 'notify' %} aria-current="page"{% endif %}>{% trans "通知设置" %}</a>
-        <a href="?tab=my_docs" class="uc-tab {% if current_tab == 'my_docs' %}is-active{% endif %}" data-tab="my_docs"{% if current_tab == 'my_docs' %} aria-current="page"{% endif %}>{% trans "我的文档" %}</a>
-        <a href="?tab=my_templates" class="uc-tab {% if current_tab == 'my_templates' %}is-active{% endif %}" data-tab="my_templates"{% if current_tab == 'my_templates' %} aria-current="page"{% endif %}>{% trans "模板中心" %}</a>
         <a href="?tab=my_groups" class="uc-tab {% if current_tab == 'my_groups' %}is-active{% endif %}" data-tab="my_groups"{% if current_tab == 'my_groups' %} aria-current="page"{% endif %}>{% trans "我的分组" %}</a>
         <a href="?tab=my_org" class="uc-tab {% if current_tab == 'my_org' %}is-active{% endif %}" data-tab="my_org"{% if current_tab == 'my_org' %} aria-current="page"{% endif %}>{% trans "组织架构" %}</a>
-        <a href="?tab=my_collects" class="uc-tab {% if current_tab == 'my_collects' %}is-active{% endif %}" data-tab="my_collects"{% if current_tab == 'my_collects' %} aria-current="page"{% endif %}>{% trans "收藏" %}</a>
-        <a href="?tab=history" class="uc-tab {% if current_tab == 'history' %}is-active{% endif %}" data-tab="history"{% if current_tab == 'history' %} aria-current="page"{% endif %}>{% trans "最近浏览" %}</a>
         <a href="?tab=my_tokens" class="uc-tab {% if current_tab == 'my_tokens' %}is-active{% endif %}" data-tab="my_tokens"{% if current_tab == 'my_tokens' %} aria-current="page"{% endif %}>{% trans "Token 管理" %}</a>
     </nav>
 </div>
+{% endif %}
 
-<div class="ispace-page-main">
+<div class="ispace-page-main{% if is_workspace_tab %} uc-workspace-page{% endif %}">
     <div class="ispace-content-body">
         <!-- ====== 个人资料 Tab ====== -->
         <div id="tab-profile" class="ispace-tab-content" {% if current_tab and current_tab != 'profile' %}style="display:none"{% endif %}>
@@ -686,9 +696,13 @@
 
         <!-- ====== 浏览记录 Tab ====== -->
         <div id="tab-history" class="ispace-tab-content" {% if current_tab != 'history' %}style="display:none"{% endif %}>
-            <div class="ispace-section-header">
-                <h2 class="ispace-section-title">{% trans "最近浏览" %}</h2>
-            </div>
+            <header class="uc-workspace-head">
+                <div>
+                    <p class="hf-kicker">{% trans "工作区" %}</p>
+                    <h1>{% trans "最近浏览" %}</h1>
+                    <p class="uc-workspace-lead">{% trans "回到最近打开过的文档，继续上一次的阅读。" %}</p>
+                </div>
+            </header>
             <div id="historyContainer"></div>
             <div class="ispace-flex-between" style="margin-top:var(--ispace-space-4)">
                 <div id="historyPagination" class="ispace-pagination" style="padding:0"></div>
@@ -702,9 +716,13 @@
 
         <!-- ====== 我的文档 Tab ====== -->
         <div id="tab-my_docs" class="ispace-tab-content" style="display:none">
-            <div class="ispace-section-header">
-                <h2 class="ispace-section-title">{% trans "我的文档" %}</h2>
-            </div>
+            <header class="uc-workspace-head">
+                <div>
+                    <p class="hf-kicker">{% trans "工作区" %}</p>
+                    <h1>{% trans "我的文档" %}</h1>
+                    <p class="uc-workspace-lead">{% trans "管理你创建和协作的文档，支持搜索、状态筛选与批量操作。" %}</p>
+                </div>
+            </header>
             <div class="ispace-section-toolbar" id="myDocsToolbar">
                 <input type="text" class="ispace-form-input ispace-form-input-sm" id="myDocsSearch" placeholder="{% trans '搜索文档...' %}" style="max-width:240px">
                 <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="myDocsSearchBtn">{% trans "搜索" %}</button>
@@ -729,10 +747,14 @@
 
         <!-- ====== 文档模板 Tab ====== -->
         <div id="tab-my_templates" class="ispace-tab-content" style="display:none">
-            <div class="ispace-section-header">
-                <h2 class="ispace-section-title">{% trans "文档模板" %}</h2>
-                <button class="ispace-btn ispace-btn-primary ispace-btn-sm" onclick="openCreateDoctempForm()">+ {% trans "新建" %}</button>
-            </div>
+            <header class="uc-workspace-head">
+                <div>
+                    <p class="hf-kicker">{% trans "工作区" %}</p>
+                    <h1>{% trans "模板中心" %}</h1>
+                    <p class="uc-workspace-lead">{% trans "保存常用结构，创建文档时一键复用。" %}</p>
+                </div>
+                <button class="ispace-btn ispace-btn-primary uc-workspace-action" onclick="openCreateDoctempForm()">+ {% trans "新建模板" %}</button>
+            </header>
             <div class="ispace-section-toolbar" id="myTemplatesToolbar">
                 <input type="text" class="ispace-form-input ispace-form-input-sm" id="myTemplatesSearch" placeholder="{% trans '搜索模板...' %}" style="max-width:280px">
                 <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="myTemplatesSearchBtn">{% trans "搜索" %}</button>
@@ -771,9 +793,13 @@
 
         <!-- ====== 收藏文档 Tab ====== -->
         <div id="tab-my_collects" class="ispace-tab-content" style="display:none">
-            <div class="ispace-section-header">
-                <h2 class="ispace-section-title">{% trans "收藏文档" %}</h2>
-            </div>
+            <header class="uc-workspace-head">
+                <div>
+                    <p class="hf-kicker">{% trans "工作区" %}</p>
+                    <h1>{% trans "收藏" %}</h1>
+                    <p class="uc-workspace-lead">{% trans "集中查看和管理你收藏的文档。" %}</p>
+                </div>
+            </header>
             <div class="ispace-section-toolbar" id="myCollectsToolbar">
                 <input type="text" class="ispace-form-input ispace-form-input-sm" id="myCollectsSearch" placeholder="{% trans '搜索收藏...' %}" style="max-width:240px">
                 <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="myCollectsSearchBtn">{% trans "搜索" %}</button>
@@ -1016,6 +1042,20 @@
         });
         // 个人中心内容 tab 与工作区导航、移动底栏保持一致
         var workspaceTabs = ['my_docs', 'my_templates', 'my_collects', 'history'];
+        var isWorkspaceTab = workspaceTabs.indexOf(tabName) !== -1;
+        var ucTop = document.querySelector('.uc-top');
+        if (ucTop) ucTop.classList.toggle('uc-top--hidden', isWorkspaceTab);
+        var pageMain = document.querySelector('.ispace-page-main');
+        if (pageMain) pageMain.classList.toggle('uc-workspace-page', isWorkspaceTab);
+        var ucTitles = {
+            my_docs: '{% trans "我的文档" %}',
+            my_templates: '{% trans "模板中心" %}',
+            my_collects: '{% trans "收藏" %}',
+            history: '{% trans "最近浏览" %}'
+        };
+        var brandName = document.querySelector('.hf-brand-name');
+        var siteName = (brandName ? brandName.textContent.trim() : '') || '{% trans "我的wiki" %}';
+        document.title = (ucTitles[tabName] || '{% trans "个人中心" %}') + ' - ' + siteName;
         document.querySelectorAll('.hf-workspace-nav .hf-nav-item').forEach(function(a) {
             var href = a.getAttribute('href') || '';
             var current = workspaceTabs.indexOf(tabName) !== -1 && href.indexOf('tab=' + tabName) !== -1;

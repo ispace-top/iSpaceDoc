@@ -53,6 +53,15 @@ def user_center(request):
     from backend.apps.doc.models import MyCollect
     # 获取当前tab
     current_tab = request.GET.get('tab', 'profile')
+    # 工作区入口（左侧主导航）拥有独立的页面标题与内容，不显示个人中心横向标签栏
+    workspace_titles = {
+        'my_docs': _('我的文档'),
+        'my_collects': _('收藏'),
+        'history': _('最近浏览'),
+        'my_templates': _('模板中心'),
+    }
+    workspace_title = workspace_titles.get(current_tab)
+    is_workspace_tab = workspace_title is not None
     # redirect tabs that have dedicated fully-functional pages
     tab_redirects = {
         'manage_doc': 'manage_doc',

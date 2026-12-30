@@ -129,17 +129,29 @@ class HighFidelityUiTests(TestCase):
         html = resp.content.decode('utf-8')
         self.assertIn('ispace-hf-shell', html)
         self.assertIn('id="globalSidebar"', html)
-        self.assertIn('id="userCenterTabs"', html)
+        self.assertNotIn('id="userCenterTabs"', html)
+        self.assertIn('<div class="ispace-page-main uc-workspace-page">', html)
+        self.assertIn('uc-workspace-head', html)
+        self.assertIn('<title>我的文档 - ', html)
+        self.assertIn('hf-header-create', html)
         self.assertNotIn('id="userCenterSidebar"', html)
 
         for tab in ('my_docs', 'my_collects', 'history', 'my_templates'):
             resp = self.client.get(reverse('user_center'), {'tab': tab})
             self.assertEqual(resp.status_code, 200)
             html = resp.content.decode('utf-8')
+            self.assertIn('uc-workspace-page', html)
             self.assertRegex(
                 html,
                 rf'<a href="/my/\?tab={tab}" class="hf-nav-item is-active"[^>]*aria-current="page"',
             )
+
+        resp = self.client.get(reverse('user_center'), {'tab': 'profile'})
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="userCenterTabs"', html)
+        self.assertIn('<div class="ispace-page-main">', html)
+        self.assertIn('<title>个人中心 - ', html)
 
     def test_admin_dashboard_uses_real_activity_context_and_shell(self):
         admin = User.objects.create_superuser(
