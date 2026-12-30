@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csp-nonce" content="{{ csp_nonce }}">
     <meta name="description" content="{% block meta_description %}{% if site_sub_name %}{{ site_sub_name }}{% else %}{% trans "爱要春风化雨，思必汇流成渊" %}{% endif %}{% endblock %}">
     <meta name="theme-color" content="#3b82f6">
 
@@ -26,12 +27,7 @@
 
     {% if not is_spa_request %}
     {% block preconnects %}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     {% endblock %}
-
-    {# Google Fonts loaded async to avoid blocking render #}
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
 
     {% block favicon %}
     <link rel="icon" href="{% static 'favicon_16.png' %}" type="image/png" sizes="16x16">
@@ -106,6 +102,9 @@
 
                 <div class="ispace-header-right">
                     {% block header_actions %}
+                        <a href="{% url 'search' %}" class="ispace-btn-icon ispace-btn-icon-sm ispace-d-none-desktop" aria-label="{% trans '搜索文档' %}" title="{% trans '搜索文档' %}">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </a>
                         {% include "includes/theme_toggle.html" %}
 
                         {% block header_actions_extra %}{% endblock %}

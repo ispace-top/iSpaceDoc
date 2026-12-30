@@ -30,7 +30,7 @@
                 <option value="system">{% trans "系统" %}</option>
                 <option value="other">{% trans "其他" %}</option>
             </select>
-            <input type="text" class="ispace-form-input" id="filterUser" placeholder="{% trans '操作人' %}" style="max-width:120px;">
+            <input type="text" class="ispace-form-input" id="filterUser" placeholder="{% trans '操作人' %}" style="max-width:120px;" aria-label="{% trans '按操作人筛选' %}">
             <input type="date" class="ispace-form-input" id="filterDateStart" placeholder="{% trans '开始日期' %}" style="max-width:140px;">
             <input type="date" class="ispace-form-input" id="filterDateEnd" placeholder="{% trans '结束日期' %}" style="max-width:140px;">
             <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="searchBtn">{% trans "筛选" %}</button>
@@ -58,7 +58,7 @@
             <div id="logPagination"></div>
             <div class="admin-auditlog-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20">20</option>
                     <option value="30" selected>30</option>
@@ -86,7 +86,7 @@
     function loadLogs() {
         var params = new URLSearchParams({ page: currentPage, size: getPageSize() });
         Object.keys(currentFilters).forEach(function(k) { if (currentFilters[k]) params.set(k, currentFilters[k]); });
-        fetch('/api/audit-logs/?' + params.toString(), { headers: { 'X-CSRFToken': getCSRF() } })
+        fetch('/admin/api/audit-logs/?' + params.toString(), { headers: { 'X-CSRFToken': getCSRF() } })
         .then(function(r) { return r.json(); }).then(function(d) {
             var tbody = document.getElementById('logTbody');
             if (!d.logs || !d.logs.length) {

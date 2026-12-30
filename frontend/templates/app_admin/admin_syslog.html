@@ -85,7 +85,7 @@
                 <option value="INFO">INFO</option>
                 <option value="DEBUG">DEBUG</option>
             </select>
-            <input type="text" id="sl-kw" placeholder="{% trans '关键字搜索...' %}" onkeydown="if(event.key==='Enter')loadRuntimeLogs(1)">
+            <input type="text" id="sl-kw" placeholder="{% trans '关键字搜索...' %}" onkeydown="if(event.key==='Enter')loadRuntimeLogs(1)" aria-label="{% trans '搜索运行日志关键字' %}">
             <button class="ispace-btn ispace-btn-sm" onclick="loadRuntimeLogs(1)">{% trans "搜索" %}</button>
             <button class="ispace-btn ispace-btn-sm" onclick="loadRuntimeLogs(1)">{% trans "刷新" %}</button>
             <label class="syslog-auto-refresh"><input type="checkbox" id="sl-autorefresh" onchange="toggleAutoRefresh()"> {% trans "自动刷新 (10s)" %}</label>
@@ -111,7 +111,7 @@
     <!-- Tab 2: Login records -->
     <div class="syslog-tab-panel" id="tab-login">
         <div class="syslog-toolbar">
-            <input type="text" id="slr-user" placeholder="{% trans '用户名...' %}" onkeydown="if(event.key==='Enter')loadLoginRecords(1)">
+            <input type="text" id="slr-user" placeholder="{% trans '用户名...' %}" onkeydown="if(event.key==='Enter')loadLoginRecords(1)" aria-label="{% trans '按用户名搜索登录记录' %}">
             <select id="slr-result" onchange="loadLoginRecords(1)">
                 <option value="">{% trans "全部结果" %}</option>
                 <option value="success">{% trans "成功" %}</option>
@@ -140,7 +140,7 @@
     <!-- Tab 3: Notifications -->
     <div class="syslog-tab-panel" id="tab-notif">
         <div class="syslog-toolbar">
-            <input type="text" id="sln-recipient" placeholder="{% trans '接收人...' %}" onkeydown="if(event.key==='Enter')loadNotifications(1)">
+            <input type="text" id="sln-recipient" placeholder="{% trans '接收人...' %}" onkeydown="if(event.key==='Enter')loadNotifications(1)" aria-label="{% trans '按接收人搜索通知记录' %}">
             <select id="sln-type" onchange="loadNotifications(1)">
                 <option value="">{% trans "全部类型" %}</option>
                 <option value="system">{% trans "系统通知" %}</option>
@@ -180,7 +180,7 @@
     <!-- Tab 4: Audit logs -->
     <div class="syslog-tab-panel" id="tab-audit">
         <div class="syslog-toolbar">
-            <input type="text" id="sla-user" placeholder="{% trans '操作人...' %}" onkeydown="if(event.key==='Enter')loadAuditLogs(1)">
+            <input type="text" id="sla-user" placeholder="{% trans '操作人...' %}" onkeydown="if(event.key==='Enter')loadAuditLogs(1)" aria-label="{% trans '按操作人搜索审计日志' %}">
             <select id="sla-type" onchange="loadAuditLogs(1)">
                 <option value="">{% trans "全部类型" %}</option>
                 <option value="create">{% trans "创建" %}</option>

@@ -95,7 +95,7 @@
         <input type="hidden" id="wf-id" value="">
         <div class="webhook-form-row">
             <label>{% trans "名称" %} <span style="color:red;">*</span></label>
-            <input type="text" class="ispace-form-input" id="wf-name" required maxlength="100" placeholder="{% trans '例：钉钉通知' %}">
+            <input type="text" class="ispace-form-input" id="wf-name" required maxlength="100" placeholder="{% trans '例：钉钉通知' %}" aria-label="{% trans 'WebHook 名称' %}">
         </div>
         <div class="webhook-form-row">
             <label>{% trans "目标 URL" %} <span style="color:red;">*</span></label>
@@ -107,7 +107,7 @@
         </div>
         <div class="webhook-form-row">
             <label>{% trans "签名密钥 (Secret)" %}</label>
-            <input type="text" class="ispace-form-input" id="wf-secret" maxlength="128" placeholder="{% trans '可选，用于 HMAC-SHA256 签名验证' %}">
+            <input type="text" class="ispace-form-input" id="wf-secret" maxlength="128" placeholder="{% trans '可选，用于 HMAC-SHA256 签名验证' %}" aria-label="{% trans 'WebHook 签名密钥' %}">
         </div>
         <div class="webhook-form-row">
             <label>{% trans "启用" %}</label>

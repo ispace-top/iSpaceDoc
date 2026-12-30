@@ -147,7 +147,19 @@
                 var data = resp.data;
                 loadingEl.style.display = 'none';
                 if (resp.code !== 0 || !data || !data.items.length) {
-                    hasMore = false; endEl.style.display = ''; return;
+                    hasMore = false;
+                    if (page === 1) {
+                        // 空列表不显示「已加载全部通知」，给用户明确的空状态说明。
+                        endEl.style.display = 'none';
+                        listEl.innerHTML = '<div class="ispace-empty-state" style="padding:48px 16px;">'
+                            + '<svg class="ispace-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+                            + '<h3 class="ispace-empty-state-title">{% trans "暂无通知" %}</h3>'
+                            + '<p class="ispace-empty-state-description">{% trans "新的评论、回复、@提及和权限变更会显示在这里。" %}</p>'
+                            + '</div>';
+                    } else {
+                        endEl.style.display = '';
+                    }
+                    return;
                 }
                 if (markAllBtn) markAllBtn.style.display = (data.unread_count > 0) ? '' : 'none';
 

@@ -19,11 +19,11 @@
 
     <div class="ispace-form-group">
         <label class="ispace-form-label ispace-form-label-required" for="vcode">{% trans "邮箱验证码" %}</label>
-        <div class="ispace-flex-center ispace-gap-3">
+        <div class="ispace-flex-center ispace-gap-3 ispace-vcode-row">
             <input type="text" id="vcode" name="vcode"
                    class="ispace-form-input" placeholder="{% trans '请输入邮箱验证码' %}"
                    required maxlength="6" style="flex:1;">
-            <button type="button" class="ispace-btn ispace-btn-secondary ispace-btn-sm" style="white-space:nowrap;"
+            <button type="button" id="send-vcode-btn" class="ispace-btn ispace-btn-secondary ispace-btn-sm" style="white-space:nowrap;"
                     onclick="sendVcode()">{% trans "发送验证码" %}</button>
         </div>
         <div class="ispace-form-hint">{% trans "点击发送验证码，系统会将验证码发送至您的邮箱" %}</div>
@@ -57,13 +57,35 @@
     });
 })();
 
+var _vcodeCooldownTimer = null;
+function _startVcodeCooldown(seconds) {
+    var btn = document.getElementById('send-vcode-btn');
+    if (!btn) return;
+    if (_vcodeCooldownTimer) clearInterval(_vcodeCooldownTimer);
+    var left = seconds;
+    btn.disabled = true;
+    btn.textContent = left + 's 后重发';
+    _vcodeCooldownTimer = setInterval(function() {
+        left -= 1;
+        if (left <= 0) {
+            clearInterval(_vcodeCooldownTimer);
+            _vcodeCooldownTimer = null;
+            btn.disabled = false;
+            btn.textContent = '重新发送';
+        } else {
+            btn.textContent = left + 's 后重发';
+        }
+    }, 1000);
+}
+
 function sendVcode() {
     const email = document.getElementById('email').value.trim();
     if (!email) {
         showWarning('请先输入邮箱地址');
         return;
     }
-    const btn = event.target;
+    const btn = document.getElementById('send-vcode-btn');
+    if (!btn) return;
     btn.disabled = true;
     btn.textContent = '发送中...';
 
@@ -79,12 +101,15 @@ function sendVcode() {
     .then(function(data) {
         if (data.status) {
             showSuccess('验证码已发送，请查收邮箱');
+            _startVcodeCooldown(60);
         } else {
             showError(data.msg || '发送失败');
+            btn.disabled = false;
+            btn.textContent = '发送验证码';
         }
     })
-    .catch(function() { showError('发送失败，请重试'); })
-    .finally(function() {
+    .catch(function() {
+        showError('发送失败，请重试');
         btn.disabled = false;
         btn.textContent = '发送验证码';
     });

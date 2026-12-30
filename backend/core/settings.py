@@ -135,6 +135,7 @@ if LANGUAGE_FORCE:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.admin.middleware.admin_shell.AdminShellRedirectMiddleware',
         'backend.apps.doc.middleware.SameOriginGuardMiddleware',
         'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]
@@ -152,6 +153,7 @@ else:
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
         'backend.apps.admin.middleware.require_login_middleware.RequiredLoginMiddleware',
         'backend.apps.admin.middleware.AuditLogMiddleware',
+        'backend.apps.admin.middleware.admin_shell.AdminShellRedirectMiddleware',
         'backend.apps.doc.middleware.SameOriginGuardMiddleware',
         'backend.apps.doc.middleware.SecurityHeadersMiddleware',
     ]

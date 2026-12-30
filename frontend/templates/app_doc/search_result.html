@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}{% load i18n %}
+{% load static %}{% load i18n %}{% load doc_filter %}
 
 {% block title %}{{ kw }} - {% trans "搜索结果" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
 
@@ -7,7 +7,7 @@
 <form method="get" action="{% url 'search' %}" class="ispace-flex-center ispace-gap-3">
     <div class="ispace-search-input-wrap" style="max-width:400px;width:100%;">
         <svg class="ispace-search-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" name="kw" class="ispace-form-input ispace-form-input-sm" value="{{ kw }}" placeholder="{% trans '搜索...' %}">
+        <input type="text" name="kw" class="ispace-form-input ispace-form-input-sm" value="{{ kw }}" placeholder="{% trans '搜索...' %}" aria-label="{% trans '搜索文档' %}">
     </div>
     <input type="hidden" name="type" value="{{ search_type|default:'doc' }}">
     <button type="submit" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "搜索" %}</button>
@@ -15,6 +15,16 @@
 {% endblock %}
 
 {% block content %}
+<div class="ispace-d-none-desktop ispace-mb-4">
+    <form method="get" action="{% url 'search' %}" class="ispace-flex-center ispace-gap-3">
+        <div class="ispace-search-input-wrap" style="flex:1;min-width:0;">
+            <svg class="ispace-search-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" name="kw" class="ispace-form-input ispace-form-input-sm" value="{{ kw }}" placeholder="{% trans '搜索...' %}" aria-label="{% trans '搜索文档' %}">
+        </div>
+        <input type="hidden" name="type" value="{{ search_type|default:'doc' }}">
+        <button type="submit" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "搜索" %}</button>
+    </form>
+</div>
 {# Search Type Tabs + Filters #}
 <div class="ispace-search-filters ispace-mb-4">
     <div class="ispace-search-tabs">
@@ -30,7 +40,7 @@
         {#        </a>#}
     </div>
     <div class="ispace-search-filter-controls">
-        <select class="ispace-form-select ispace-form-select-sm" id="time-filter" onchange="applyTimeFilter(this.value)">
+        <select class="ispace-form-select ispace-form-select-sm" id="time-filter" onchange="applyTimeFilter(this.value)" aria-label="{% trans '时间范围' %}">
             <option value="all" {% if date_range == 'all' %}selected{% endif %}>{% trans "全部时间" %}</option>
             <option value="recent1" {% if date_range == 'recent1' %}selected{% endif %}>{% trans "近1天" %}</option>
             <option value="recent7" {% if date_range == 'recent7' %}selected{% endif %}>{% trans "近7天" %}</option>
@@ -59,9 +69,9 @@
     {% for result in datas %}
     <div class="ispace-card">
         <div class="ispace-card-body">
-            <h3><a href="{% url 'doc_id' doc_id=result.id %}" data-spa class="ispace-font-semibold" style="font-size:var(--ispace-font-lg);color:var(--ispace-color-text-link);">{{ result.name }}</a></h3>
-            <p class="ispace-text-sm ispace-text-tertiary ispace-line-clamp-2 ispace-mt-2">{{ result.pre_content|striptags|truncatechars:200 }}</p>
-            <p class="ispace-text-xs ispace-text-quaternary ispace-mt-2">{{ result.modify_time|date:"Y-m-d" }}</p>
+            <h3><a href="{% url 'doc_id' doc_id=result.id %}" data-spa class="ispace-font-semibold" style="font-size:var(--ispace-font-lg);color:var(--ispace-color-text-link);">{{ result.name|highlight_search:kw }}</a></h3>
+            <p class="ispace-text-sm ispace-text-tertiary ispace-line-clamp-2 ispace-mt-2">{{ result|search_snippet:kw }}</p>
+            <p class="ispace-text-xs ispace-text-quaternary ispace-mt-2">{{ result.create_user.username }} · {{ result.modify_time|date:"Y-m-d" }}</p>
         </div>
     </div>
     {% endfor %}

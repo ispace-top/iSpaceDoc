@@ -31,28 +31,28 @@
 .vditor-ir table td {
   box-sizing: border-box;
   padding: 6px 13px;
-  border: 1px solid #dfe2e5;
+  border: 1px solid var(--ispace-color-border-medium);
   min-width: 60px;
   white-space: normal;
   word-break: break-word;
 }
 
 .vditor-ir table tr {
-  background-color: #fafbfc;
-  border-top: 1px solid #c6cbd1;
+  background-color: var(--ispace-color-surface-50);
+  border-top: 1px solid var(--ispace-color-border-strong);
 }
 
 .vditor-ir table tbody tr:nth-child(2n) {
-  background-color: #fff;
+  background-color: var(--ispace-color-surface-0);
 }
 
 .vditor-ir table th {
   font-weight: 600;
-  background-color: #f6f8fa;
+  background-color: var(--ispace-color-surface-100);
 }
 
 .vditor-ir table thead {
-  border-bottom: 2px solid #dfe2e5;
+  border-bottom: 2px solid var(--ispace-color-border-medium);
 }
 
 /* ---- 表格列宽拖拽手柄（始终可见蓝色竖线） ---- */

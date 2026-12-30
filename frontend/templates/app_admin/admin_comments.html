@@ -22,8 +22,8 @@
     <div class="ispace-card-header">
         <h3 class="ispace-card-title">{% trans "评论管理" %}</h3>
         <div style="display:flex;align-items:center;gap:var(--ispace-space-3);flex-wrap:wrap;flex:1;justify-content:flex-end;">
-            <input type="text" class="ispace-form-input" id="filterDoc" placeholder="{% trans '文档名称' %}" style="max-width:140px;">
-            <input type="text" class="ispace-form-input" id="filterUser" placeholder="{% trans '评论者' %}" style="max-width:120px;">
+            <input type="text" class="ispace-form-input" id="filterDoc" placeholder="{% trans '文档名称' %}" style="max-width:140px;" aria-label="{% trans '按文档名称筛选' %}">
+            <input type="text" class="ispace-form-input" id="filterUser" placeholder="{% trans '评论者' %}" style="max-width:120px;" aria-label="{% trans '按评论者筛选' %}">
             <select class="ispace-form-select" id="filterStatus" style="max-width:100px;">
                 <option value="">{% trans "全部状态" %}</option>
                 <option value="active">{% trans "有效" %}</option>
@@ -54,7 +54,7 @@
             <div id="commentPagination"></div>
             <div class="admin-comments-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20" selected>20</option>
                     <option value="50">50</option>

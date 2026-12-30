@@ -2345,14 +2345,14 @@ def search(request):
                     Q(status=1, is_deleted=False),
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                     Q(name__icontains=kw) | Q(content__icontains=kw) | Q(pre_content__icontains=kw)  # 筛选文档标题和内容中包含搜索词
-                ).order_by('-create_time')
+                ).select_related('create_user').order_by('-create_time')
             else:
                 # 游客：仅搜索公开文档
                 data_list = Doc.objects.filter(
                     Q(is_public=True, status=1, is_deleted=False),
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
                     Q(name__icontains=kw) | Q(content__icontains=kw) | Q(pre_content__icontains=kw)  # 筛选文档标题和内容中包含搜索词
-                ).order_by('-create_time')
+                ).select_related('create_user').order_by('-create_time')
 
         # 搜索标签
         elif search_type == 'tag':
@@ -2367,7 +2367,7 @@ def search(request):
                     Q(status=1, is_deleted=False),
                     Q(id__in=tag_doc_list), # 包含符合条件标签的文档ID列表
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
-                ).order_by('-create_time')
+                ).select_related('create_user').order_by('-create_time')
             # 游客
             else:
                 # 游客：仅搜索公开文档中的标签
@@ -2378,10 +2378,18 @@ def search(request):
                     Q(is_public=True, status=1, is_deleted=False),  # 仅公开文档
                     Q(id__in=tag_doc_list),  # 包含符合条件标签的文档ID列表
                     Q(create_time__gte=start_date, create_time__lte=end_date),  # 筛选创建时间
-                ).order_by('-create_time')
+                ).select_related('create_user').order_by('-create_time')
 
         else:
             breadcrumb_items = [{"name": _('搜索文档'), 'url': ''}]
+            popular_tags = Tag.objects.filter(
+                doctag__doc__is_public=True,
+                doctag__doc__status=1,
+                doctag__doc__is_deleted=False,
+            ).annotate(doc_count=Count('doctag')).order_by('-doc_count', 'name')[:12]
+            recent_docs = Doc.objects.filter(
+                is_public=True, status=1, is_deleted=False
+            ).order_by('-modify_time')[:5]
             return render(request, 'app_doc/search_results.html', locals())
 
         # 分页处理
@@ -2404,6 +2412,14 @@ def search(request):
     # 否则跳转到搜索首页
     else:
         breadcrumb_items = [{"name": _('搜索文档'), 'url': ''}]
+        popular_tags = Tag.objects.filter(
+            doctag__doc__is_public=True,
+            doctag__doc__status=1,
+            doctag__doc__is_deleted=False,
+        ).annotate(doc_count=Count('doctag')).order_by('-doc_count', 'name')[:12]
+        recent_docs = Doc.objects.filter(
+            is_public=True, status=1, is_deleted=False
+        ).order_by('-modify_time')[:5]
         return render(request,'app_doc/search_results.html',locals())
 
 

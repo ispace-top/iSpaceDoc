@@ -113,7 +113,11 @@
 /* Vditor toolbar compact styling */
 #inline-editor .vditor-toolbar__item svg { width:15px !important; height:15px !important; }
 #inline-editor .vditor-toolbar__item { padding:3px 5px !important; }
-#inline-editor .vditor-toolbar { min-height:32px !important; padding:2px 4px !important; background:#fafbfc !important; border-bottom:1px solid #e1e4e8 !important; }
+#inline-editor .vditor-toolbar { min-height:32px !important; padding:2px 4px !important; background:var(--ispace-color-surface-50) !important; border-bottom:1px solid var(--ispace-color-border-light) !important; }
+@media (max-width: 768px) {
+  #inline-editor .vditor-toolbar__item { min-width:36px; min-height:36px; padding:5px 7px !important; }
+  #inline-editor .vditor-toolbar__item svg { width:17px !important; height:17px !important; }
+}
 #inline-editor .vditor { background: transparent !important; border: none !important; }
 #inline-editor .vditor-reset { background: transparent !important; }
 #inline-editor .vditor-ir { background: transparent !important; }
@@ -512,6 +516,30 @@ function initVditor(container) {
         _initVditorWithMode(container, 'ir', val, vdHeight);
     });
 }
+
+function _vditorEditorTheme() {
+    return document.documentElement.getAttribute('data-ispace-theme') === 'dark' ? 'dark' : 'classic';
+}
+
+function _vditorContentTheme() {
+    return document.documentElement.getAttribute('data-ispace-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function _applyVditorTheme(theme) {
+    if (!window._inlineEditor || !window._inlineEditor.setTheme) return;
+    var isDark = theme === 'dark';
+    try {
+        window._inlineEditor.setTheme(
+            isDark ? 'dark' : 'classic',
+            isDark ? 'dark' : 'light',
+            isDark ? 'github-dark' : 'github'
+        );
+    } catch (e) { /* theme switch should never break editing */ }
+}
+
+window.addEventListener('ispace:themechange', function(e) {
+    if (e && e.detail) _applyVditorTheme(e.detail.theme);
+});
 
 function _initVditorWithMode(container, mode, val, vdHeight) {
     if (!vdHeight) {
@@ -1096,9 +1124,12 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
         _calloutDebounceTimerInline = setTimeout(_processCalloutsInlineEditor, 300);
     }
 
+    var vditorTheme = _vditorEditorTheme();
     window._inlineEditor = new Vditor('inline-editor-md', {
         value: val,
         cdn: '{% static "vditor" %}',
+        // 与站点的亮/暗主题保持一致；Vditor 的 toolbar/outline 使用 vditor--dark 变量。
+        theme: vditorTheme,
         // 图标精灵已由本模板带 nonce 的外部脚本预加载（#vditorIconScript）。
         // 关闭 Vditor 自带的同步 XHR 图标脚本注入，避免其生成无 nonce 内联脚本被 CSP 拦截。
         icon: false,
@@ -1150,7 +1181,14 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
                 "airplane": "✈️", "car": "🚗", "bus": "🚌", "ship": "🚢", "bike": "🚲",
             }
         },
-        preview: { markdown: { autoSpace: true, chinesePunct: true, mark: true }, hljs: { lineNumber: true } },
+        preview: {
+            markdown: { autoSpace: true, chinesePunct: true, mark: true },
+            hljs: { lineNumber: true, style: vditorTheme === 'dark' ? 'github-dark' : 'github' },
+            theme: {
+                current: _vditorContentTheme(),
+                path: '{% static "vditor/dist/css/content-theme" %}'
+            }
+        },
         after: function() {
             if (mode === 'ir' && window._initEditorMention) { window._initEditorMention(); }
             if (mode === 'ir') { _processCalloutsInlineEditor(); }

@@ -45,19 +45,6 @@
     .admin-image-toolbar #select-user {
         min-width: 150px;
     }
-    .admin-image-toolbar xm-select {
-        min-width: 150px;
-        border: 1px solid var(--ispace-color-border-medium) !important;
-        border-radius: var(--ispace-radius-sm);
-        background: var(--ispace-color-surface-0) !important;
-        color: var(--ispace-color-text-primary) !important;
-        font-size: var(--ispace-font-sm);
-        height: 32px;
-        line-height: 32px;
-    }
-    .admin-image-toolbar xm-select .xm-tips {
-        color: var(--ispace-color-text-tertiary);
-    }
     .admin-image-page-size {
         display: flex;
         align-items: center;
@@ -86,12 +73,12 @@
     <div class="dashboard-card-header">
         <div class="admin-image-toolbar">
             <div class="admin-image-search-group">
-                <input type="text" id="image-kw" placeholder="请输入图片名称" class="ispace-form-input">
+                <input type="text" id="image-kw" placeholder="请输入图片名称" class="ispace-form-input" aria-label="搜索图片名称">
                 <button class="ispace-btn ispace-btn-primary ispace-btn-sm" id="search-btn">搜索</button>
             </div>
             <div class="admin-image-search-group">
                 <span class="ispace-text-sm ispace-text-tertiary" style="white-space:nowrap;">用户</span>
-                <div id="select-user"></div>
+                <select id="select-user" class="ispace-form-select ispace-form-select-sm" aria-label="按用户筛选"><option value="">全部用户</option></select>
                 <button class="ispace-btn ispace-btn-primary ispace-btn-sm" id="searchUser-btn">筛选</button>
             </div>
             <div style="margin-left:auto;display:flex;align-items:center;gap:var(--ispace-space-3);">
@@ -107,7 +94,7 @@
             <table class="ispace-table" id="image-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-images"></th>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-images" aria-label="全选图片"></th>
                         <th>图片名称</th>
                         <th>图片路径</th>
                         <th>备注</th>
@@ -124,7 +111,7 @@
             <div id="image-pagination" class="ispace-pagination"></div>
             <div class="admin-image-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20">20</option>
                     <option value="50">50</option>
@@ -139,7 +126,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce }}" src="{% static 'xm-select/dist/xm-select.js' %}"></script>
 <script nonce="{{ csp_nonce }}" src="{% static 'viewerjs/viewer.min.js' %}"></script>
 <script nonce="{{ csp_nonce }}">
 (function() {
@@ -148,7 +134,7 @@
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
     let currentPage = 1;
     let currentFilters = {};
-    let selectUser = null;
+    var selectUser = document.getElementById('select-user');
 
     function getPageSize() {
         var sel = document.getElementById('page-size-select');
@@ -220,14 +206,18 @@
     function renderImageRows(rows) {
         const tbody = document.getElementById('image-table-body');
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="7" class="ispace-text-center ispace-text-tertiary" style="padding:40px;">暂无数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="padding:0;"><div class="ispace-empty-state" style="padding:48px 16px;">'
+                + '<svg class="ispace-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'
+                + '<h3 class="ispace-empty-state-title">{% trans "还没有上传图片" %}</h3>'
+                + '<p class="ispace-empty-state-description">{% trans "上传后的文件会显示在这里，可在此按用户或名称筛选。" %}</p>'
+                + '</div></td></tr>';
             return;
         }
         tbody.innerHTML = rows.map(function(row) {
             const iconSrc = getFileTypeIcon(row.file_name);
             return `
                 <tr data-image-id="${row.id}" data-image-path="${escapeHtml(row.file_path)}">
-                    <td><input type="checkbox" class="image-checkbox" value="${row.id}"></td>
+                    <td><input type="checkbox" class="image-checkbox" value="${row.id}" aria-label="选择图片 ${escapeHtml(row.file_name)}"></td>
                     <td>
                         <div class="image-name-cell image-table-col-name" title="${escapeHtml(row.file_name)}">
                             <img src="${iconSrc}" class="image-file-icon" alt="">
@@ -248,6 +238,7 @@
 
     function renderPagination(count, page) {
         const container = document.getElementById('image-pagination');
+        if (!count) { container.innerHTML = ''; return; }
         const totalPages = Math.ceil(count / getPageSize()) || 1;
         let html = '';
 
@@ -487,10 +478,8 @@
     });
 
     document.getElementById('searchUser-btn').addEventListener('click', function() {
-        if (selectUser) {
-            currentFilters.username = selectUser.getValue('valueStr');
-            loadTable(1);
-        }
+        currentFilters.username = selectUser ? selectUser.value : '';
+        loadTable(1);
     });
 
     document.getElementById('scan-btn').addEventListener('click', scanImages);
@@ -500,27 +489,17 @@
         loadTable(1);
     });
 
-    function initXmSelect() {
-        selectUser = xmSelect.render({
-            el: '#select-user',
-            filterable: true,
-            radio: true,
-            paging: true,
-            minwidth: 150,
-            pageSize: 20,
-            theme: { color: '#4f46e5' },
-            data: []
-        });
-    }
-
     function loadUserList() {
         fetch(USER_LIST_URL)
             .then(function(r) { return r.json(); })
             .then(function(r) {
                 if (r.code === 0) {
-                    selectUser.update({
-                        data: r.data,
-                        autoRow: true,
+                    if (!selectUser) return;
+                    (r.data || []).forEach(function(item) {
+                        var opt = document.createElement('option');
+                        opt.value = item.name;
+                        opt.textContent = item.name;
+                        selectUser.appendChild(opt);
                     });
                 } else {
                     showError('用户列表获取出错');
@@ -531,7 +510,6 @@
             });
     }
 
-    initXmSelect();
     loadUserList();
     loadTable(1);
 })();

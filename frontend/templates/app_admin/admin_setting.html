@@ -439,37 +439,37 @@
                 <div class="settings-form-row">
                     <label class="settings-form-label">站点名称</label>
                     <div class="settings-form-control">
-                        <input name="site_name" placeholder="请输入站点标题" class="ispace-form-input" value="{% if site_name != None %}{{site_name}}{% endif %}">
+                        <input name="site_name" placeholder="请输入站点标题" aria-label="站点名称" class="ispace-form-input" value="{% if site_name != None %}{{site_name}}{% endif %}">
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">子标题</label>
                     <div class="settings-form-control">
-                        <input name="site_sub_name" placeholder="请输入站点的子标题" class="ispace-form-input" value="{% if site_sub_name != None %}{{site_sub_name}}{% endif %}">
+                        <input name="site_sub_name" placeholder="请输入站点的子标题" aria-label="子标题" class="ispace-form-input" value="{% if site_sub_name != None %}{{site_sub_name}}{% endif %}">
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">关键词</label>
                     <div class="settings-form-control">
-                        <input name="site_keywords" placeholder="多个关键词请使用英文逗号,进行分隔" class="ispace-form-input" value="{% if site_keywords != None %}{{site_keywords}}{% endif %}">
+                        <input name="site_keywords" placeholder="多个关键词请使用英文逗号,进行分隔" aria-label="关键词" class="ispace-form-input" value="{% if site_keywords != None %}{{site_keywords}}{% endif %}">
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">站点描述</label>
                     <div class="settings-form-control">
-                        <input name="site_desc" placeholder="请用简短的文字描述你的爱思文档站点" class="ispace-form-input" value="{% if site_desc != None %}{{site_desc}}{% endif %}">
+                        <input name="site_desc" placeholder="请用简短的文字描述你的爱思文档站点" aria-label="站点描述" class="ispace-form-input" value="{% if site_desc != None %}{{site_desc}}{% endif %}">
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">备案号</label>
                     <div class="settings-form-control">
-                        <input name="beian_code" placeholder="请输入网站的备案号" class="ispace-form-input" value="{% if beian_code != None %}{{beian_code}}{% endif %}">
+                        <input name="beian_code" placeholder="请输入网站的备案号" aria-label="备案号" class="ispace-form-input" value="{% if beian_code != None %}{{beian_code}}{% endif %}">
                     </div>
                 </div>
                 <div class="settings-form-row">
                     <label class="settings-form-label">站点语言</label>
                     <div class="settings-form-control">
-                        <select name="site_language" class="ispace-form-input" style="max-width:200px;">
+                        <select name="site_language" class="ispace-form-input" aria-label="站点语言" style="max-width:200px;">
                             <option value="zh-hans" {% if site_language == 'zh-hans' or not site_language %}selected{% endif %}>中文简体</option>
                             <option value="zh-hant" {% if site_language == 'zh-hant' %}selected{% endif %}>中文繁體</option>
                             <option value="en" {% if site_language == 'en' %}selected{% endif %}>English</option>
@@ -480,7 +480,7 @@
                 <div class="settings-form-row">
                     <label class="settings-form-label">站点主题</label>
                     <div class="settings-form-control">
-                        <select name="site_theme" class="ispace-form-input" style="max-width:200px;">
+                        <select name="site_theme" class="ispace-form-input" aria-label="站点主题" style="max-width:200px;">
                             <option value="light" {% if site_theme == 'light' or not site_theme %}selected{% endif %}>浅色模式</option>
                             <option value="dark" {% if site_theme == 'dark' %}selected{% endif %}>深色模式</option>
                             <option value="auto" {% if site_theme == 'auto' %}selected{% endif %}>跟随系统</option>
@@ -528,7 +528,7 @@
         </div>
         <div class="settings-card-body" id="logoUploadArea">
             {# 首页 / 全局 Header Logo #}
-            <div class="logo-upload-row" data-logo-type="site_logo">
+            <div class="logo-upload-row" data-logo-type="site_logo" aria-label="上传站点 Logo">
                 <label class="logo-upload-label">全局 Logo</label>
                 <div class="logo-upload-control">
                     <div class="logo-preview" id="preview-site_logo">
@@ -559,7 +559,7 @@
             <p class="logo-upload-hint" style="margin-left:140px;margin-top:-12px;margin-bottom:16px;">用于首页、文档页等全局 Header 区域的 Logo 展示</p>
 
             {# 后台管理 Logo #}
-            <div class="logo-upload-row" data-logo-type="site_logo_admin">
+            <div class="logo-upload-row" data-logo-type="site_logo_admin" aria-label="上传后台 Logo">
                 <label class="logo-upload-label">后台管理 Logo</label>
                 <div class="logo-upload-control">
                     <div class="logo-preview" id="preview-site_logo_admin">
@@ -590,7 +590,7 @@
             <p class="logo-upload-hint" style="margin-left:140px;margin-top:-12px;margin-bottom:16px;">仅用于后台管理页面的 Header Logo，留空则使用全局 Logo</p>
 
             {# 个人中心 Logo #}
-            <div class="logo-upload-row" data-logo-type="site_logo_user_center">
+            <div class="logo-upload-row" data-logo-type="site_logo_user_center" aria-label="上传用户中心 Logo">
                 <label class="logo-upload-label">个人中心 Logo</label>
                 <div class="logo-upload-control">
                     <div class="logo-preview" id="preview-site_logo_user_center">
@@ -621,7 +621,7 @@
             <p class="logo-upload-hint" style="margin-left:140px;margin-top:-12px;margin-bottom:16px;">仅用于个人中心页面的 Header Logo，留空则使用全局 Logo</p>
 
             {# Footer Logo #}
-            <div class="logo-upload-row" data-logo-type="site_logo_footer">
+            <div class="logo-upload-row" data-logo-type="site_logo_footer" aria-label="上传页脚 Logo">
                 <label class="logo-upload-label">Footer Logo</label>
                 <div class="logo-upload-control">
                     <div class="logo-preview" id="preview-site_logo_footer">

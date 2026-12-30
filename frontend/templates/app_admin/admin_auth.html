@@ -102,7 +102,7 @@
                 <option value="wecom">{% trans "企业微信" %}</option>
                 <option value="ldap">LDAP</option>
             </select>
-            <input type="text" id="bind-user-filter" placeholder="{% trans '搜索用户...' %}" oninput="debounceSearch()">
+            <input type="text" id="bind-user-filter" placeholder="{% trans '搜索用户...' %}" oninput="debounceSearch()" aria-label="{% trans '搜索用户' %}">
         </div>
         <table class="bind-table" id="bind-table">
             <thead>

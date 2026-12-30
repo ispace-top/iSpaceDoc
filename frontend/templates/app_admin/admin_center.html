@@ -88,7 +88,7 @@
 
 {% block content %}
 
-<main id="main-content" class="ispace-page-main">
+<div id="admin-content" class="ispace-page-main">
     <div class="ispace-content-body" id="contentBody">
         <div class="ispace-empty-state">
             <svg class="ispace-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -98,7 +98,7 @@
             <p class="ispace-empty-state-description">{% trans "请从左侧菜单选择管理功能" %}</p>
         </div>
     </div>
-</main>
+</div>
 
 <div class="admin-loader" id="adminLoader">
     <div class="loader-spinner"></div>
@@ -459,7 +459,7 @@
                     // Parent with children
                     var parentId = 'nav-sub-' + (item.id || key);
                     html += '<li class="ispace-sidebar-item">';
-                    html += '<a href="javascript:void(0)" class="ispace-sidebar-link ispace-sidebar-link--parent" data-parent="' + parentId + '">';
+                    html += '<a href="#" class="ispace-sidebar-link ispace-sidebar-link--parent" data-parent="' + parentId + '">';
                     html += '<span class="ispace-sidebar-icon">' + getIcon(key) + '</span>';
                     html += wrapMenuText(item.title);
                     html += '<svg class="ispace-sidebar-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>';
@@ -467,7 +467,7 @@
                     html += '<ul class="ispace-sidebar-submenu" id="' + parentId + '">';
                     item.children.forEach(function(child) {
                         html += '<li class="ispace-sidebar-item">';
-                        html += '<a href="javascript:void(0)" class="ispace-sidebar-link" data-id="' + (child.id || '') + '" data-href="' + escapeHTML(child.href || '') + '" data-title="' + escapeHTML(child.title || '') + '">';
+                        html += '<a href="' + escapeHTML(child.href || '#') + '" class="ispace-sidebar-link" data-id="' + (child.id || '') + '" data-href="' + escapeHTML(child.href || '') + '" data-title="' + escapeHTML(child.title || '') + '">';
                         html += '<span class="ispace-sidebar-icon">' + getIcon(child.id || '') + '</span>';
                         html += wrapMenuText(child.title || '');
                         html += '</a></li>';
@@ -475,7 +475,7 @@
                     html += '</ul></li>';
                 } else if (item.href && item.href !== '#') {
                     html += '<li class="ispace-sidebar-item">';
-                    html += '<a href="javascript:void(0)" class="ispace-sidebar-link" data-id="' + (item.id || key) + '" data-href="' + escapeHTML(item.href) + '" data-title="' + escapeHTML(item.title || '') + '">';
+                    html += '<a href="' + escapeHTML(item.href) + '" class="ispace-sidebar-link" data-id="' + (item.id || key) + '" data-href="' + escapeHTML(item.href) + '" data-title="' + escapeHTML(item.title || '') + '">';
                     html += '<span class="ispace-sidebar-icon">' + getIcon(key) + '</span>';
                     html += wrapMenuText(item.title || '');
                     html += '</a></li>';
@@ -522,19 +522,53 @@
 
     // Load menu from API
     function loadMenu() {
-        fetch('{% url "admin_center_menu" %}')
+        return fetch('{% url "admin_center_menu" %}')
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 var items = Array.isArray(data) ? data : (data.data || []);
                 var nav = document.getElementById('adminNav');
                 if (nav) nav.innerHTML = buildMenuHTML(items);
-                bindNavClicks();
             })
             .catch(function() {
                 var nav = document.getElementById('adminNav');
                 if (nav) nav.innerHTML = buildDefaultMenuHTML();
+            })
+            .then(function() {
                 bindNavClicks();
             });
+    }
+
+    // Find a menu link by its server path, so deep links can highlight the matching item.
+    function findNavLink(href) {
+        var links = document.querySelectorAll('#adminNav .ispace-sidebar-link[data-href]');
+        for (var i = 0; i < links.length; i++) {
+            if (links[i].dataset.href === href) return links[i];
+        }
+        return null;
+    }
+
+    function setActiveNav(link) {
+        document.querySelectorAll('#adminNav .ispace-sidebar-link.active').forEach(function(l) {
+            l.classList.remove('active');
+        });
+        if (!link) return;
+        link.classList.add('active');
+        // Deep links may point into a collapsed submenu: open the whole ancestor chain.
+        var submenu = link.closest('.ispace-sidebar-submenu');
+        if (submenu) {
+            submenu.classList.add('ispace-open');
+            var parentLink = document.querySelector('#adminNav .ispace-sidebar-link[data-parent="' + submenu.id + '"]');
+            if (parentLink) parentLink.classList.add('ispace-expanded');
+        }
+    }
+
+    function getRequestedAdminPage() {
+        try {
+            var page = new URLSearchParams(window.location.search).get('page') || '';
+            // Only same-origin admin paths are accepted as deep links.
+            if (page.indexOf('/admin/') === 0 && page.indexOf('//') !== 0) return page;
+        } catch (e) { /* ignore malformed URL */ }
+        return '';
     }
 
     // Bind click events on the sidebar nav
@@ -543,12 +577,15 @@
         if (!nav) return;
 
         nav.addEventListener('click', function(e) {
+            // 允许 Ctrl/Cmd/Shift 点击用浏览器原生方式在新标签页打开真实后台地址。
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
             var link = e.target.closest('.ispace-sidebar-link');
             if (!link) return;
+            // Menu items are real links now, but the SPA handles navigation in-place.
+            e.preventDefault();
 
             // Toggle submenu
             if (link.classList.contains('ispace-sidebar-link--parent')) {
-                e.preventDefault();
                 var parentId = link.dataset.parent;
                 var submenu = document.getElementById(parentId);
                 if (submenu) {
@@ -570,14 +607,42 @@
 
             if (!href || href === '#') return;
 
-            // Mark active
-            document.querySelectorAll('#adminNav .ispace-sidebar-link.active').forEach(function(l) {
-                l.classList.remove('active');
-            });
-            link.classList.add('active');
+            setActiveNav(link);
+
+            // Deep-linkable URL for the current admin page (refresh/back-forward safe).
+            if (window.history && window.history.pushState) {
+                var pageHref = '?page=' + encodeURIComponent(href);
+                if (window.location.search !== pageHref) {
+                    window.history.pushState({ adminPage: href }, '', pageHref);
+                }
+            }
 
             loadPageContent(id, href, title);
         });
+    }
+
+    // Load the page selected by ?page=... or fall back to the dashboard overview.
+    function openRequestedPage() {
+        var requested = getRequestedAdminPage();
+        if (requested) {
+            var requestedLink = findNavLink(requested);
+            if (requestedLink) {
+                setActiveNav(requestedLink);
+                loadPageContent(requestedLink.dataset.id, requestedLink.dataset.href, requestedLink.dataset.title);
+            } else {
+                loadPageContent('', requested, '');
+            }
+            return;
+        }
+
+        var dashHref = '{% url "admin_overview" %}';
+        var dashLink = findNavLink(dashHref);
+        if (dashLink) {
+            setActiveNav(dashLink);
+            loadPageContent(dashLink.dataset.id, dashLink.dataset.href, dashLink.dataset.title);
+        } else {
+            loadPageContent('dashboard', dashHref, '{% trans "仪表盘" %}');
+        }
     }
 
     // Track pending script injection timeout to cancel on rapid navigation
@@ -590,6 +655,11 @@
 
         var contentBody = document.getElementById('contentBody');
         var loader = document.getElementById('adminLoader');
+        // Fetched fragments have their own per-response nonce, which does not match this
+        // document's CSP. Reuse the shell nonce when re-executing page-level scripts.
+        var adminNonce = '';
+        var nonceMeta = document.querySelector('meta[name="csp-nonce"]');
+        if (nonceMeta) adminNonce = nonceMeta.getAttribute('content') || '';
 
         // Update breadcrumb
         var breadcrumb = document.querySelector('.ispace-breadcrumb');
@@ -605,7 +675,13 @@
 
         loader.classList.add('show');
 
-        fetch(href)
+        fetch(href, {
+            credentials: 'same-origin',
+            headers: {
+                'X-Admin-Fragment': '1',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
             .then(function(response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.text();
@@ -684,6 +760,7 @@
                         return new Promise(function(resolve) {
                             var s = document.createElement('script');
                             s.src = src;
+                            s.nonce = adminNonce;
                             s.onload = function() { document.body.removeChild(s); resolve(); };
                             s.onerror = function() { document.body.removeChild(s); resolve(); };
                             document.body.appendChild(s);
@@ -698,6 +775,7 @@
                         inlineScripts.forEach(function(text) {
                             try {
                                 var s = document.createElement('script');
+                                s.nonce = adminNonce;
                                 s.textContent = text;
                                 document.body.appendChild(s);
                                 document.body.removeChild(s);
@@ -719,21 +797,14 @@
 
     // Initialize
     function init() {
-        loadMenu();
-
-        // Auto-load dashboard on first visit
-        setTimeout(function() {
-            var dashLink = document.querySelector('#adminNav .ispace-sidebar-link[data-id="1"]');
-            if (!dashLink) {
-                dashLink = document.querySelector('#adminNav .ispace-sidebar-link[data-id="dashboard"]');
-            }
-            if (dashLink) {
-                dashLink.click();
-            } else {
-                loadPageContent('dashboard', '{% url "admin_overview" %}', '{% trans "仪表盘" %}');
-            }
-        }, 300);
+        loadMenu().then(function() {
+            openRequestedPage();
+        });
     }
+
+    window.addEventListener('popstate', function() {
+        openRequestedPage();
+    });
 
     document.addEventListener('DOMContentLoaded', init);
 })();

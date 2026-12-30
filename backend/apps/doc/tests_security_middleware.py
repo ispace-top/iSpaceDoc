@@ -56,3 +56,17 @@ class SecurityMiddlewareTests(TestCase):
             HTTP_AUTHORIZATION='Token api-token',
         )
         self.assertNotEqual(resp.status_code, 403)
+
+    def test_admin_pages_redirect_to_shell_but_spa_fragments_are_served(self):
+        """后台直接访问应收口到 SPA 外壳；SPA 片段请求必须跳过重定向。"""
+        self.client.force_login(self.root)
+        resp = self.client.get('/admin/documents/')
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(resp['Location'].startswith('/admin/dashboard/?page='))
+
+        resp = self.client.get('/admin/documents/', HTTP_X_ADMIN_FRAGMENT='1')
+        self.assertEqual(resp.status_code, 200)
+
+        # 后台外壳本身、API 和认证辅助页不能被重定向。
+        self.assertEqual(self.client.get('/admin/dashboard/').status_code, 200)
+        self.assertEqual(self.client.get('/admin/api/audit-logs/').status_code, 200)
