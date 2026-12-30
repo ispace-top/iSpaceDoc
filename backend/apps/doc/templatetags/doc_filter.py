@@ -3,8 +3,9 @@
 
 from django import template
 from django.utils.translation import gettext_lazy as _
-from django.utils.html import strip_tags
+from django.utils.html import escape, mark_safe, strip_tags
 from backend.apps.doc.models import Doc
+import html
 import re
 import os
 import json
@@ -136,12 +137,48 @@ def get_key_context(value,args):
 # 摘取文档部分正文
 @register.filter(name='remove_doc_tag')
 def remove_doc_tag(doc):
+    source = doc.pre_content or ''
     try:
-        result = strip_tags(markdown.markdown(doc.pre_content))[:300]
+        result = strip_tags(markdown.markdown(source))[:300]
     except Exception as e:
-        result = doc.pre_content[:300]
+        result = source[:300]
     result = result.replace("&nbsp;",'')
     return result
+
+
+def _highlight_plain_text(text, query):
+    """Escape plain text, then wrap case-insensitive query matches in <mark>."""
+    text = '' if text is None else str(text)
+    query = (query or '').strip()
+    if not query:
+        return escape(text)
+    parts = re.split('(' + re.escape(query) + ')', text, flags=re.IGNORECASE)
+    out = []
+    for part in parts:
+        if part.lower() == query.lower():
+            out.append('<mark class="ispace-search-hit">' + escape(part) + '</mark>')
+        else:
+            out.append(escape(part))
+    return mark_safe(''.join(out))
+
+
+@register.filter(name='highlight_search')
+def highlight_search(value, query):
+    """Highlight the query in a plain-text title."""
+    return _highlight_plain_text(value, query)
+
+
+@register.filter(name='search_snippet')
+def search_snippet(doc, query):
+    """Render a Markdown source document as a plain-text, highlighted search snippet."""
+    source = getattr(doc, 'pre_content', None) or ''
+    try:
+        plain = strip_tags(markdown.markdown(source))
+    except Exception:
+        plain = source
+    plain = html.unescape(plain)
+    plain = re.sub(r'\s+', ' ', plain).strip()[:200]
+    return _highlight_plain_text(plain, query)
 
 # ---------------------------------------------------------------
 # 前端构建产物解析（npm run build:frontend 生成 manifest.json）

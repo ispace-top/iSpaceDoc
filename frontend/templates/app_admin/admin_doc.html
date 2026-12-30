@@ -71,7 +71,7 @@
     <div class="dashboard-card-header">
         <div class="admin-doc-toolbar">
             <div class="admin-doc-search-group">
-                <input type="text" id="doc-kw" placeholder="{% trans '输入标题搜索' %}" class="ispace-form-input">
+                <input type="text" id="doc-kw" placeholder="{% trans '输入标题搜索' %}" class="ispace-form-input" aria-label="{% trans '搜索文档标题' %}">
                 <button class="ispace-btn ispace-btn-primary ispace-btn-sm" id="search-btn">{% trans "搜索" %}</button>
             </div>
             <div class="admin-doc-radio-group admin-doc-filter-spacer">
@@ -88,7 +88,7 @@
             <table class="ispace-table" id="doc-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-docs"></th>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-docs" aria-label="全选文档"></th>
                         <th>{% trans "文档名称" %}</th>
                         <th>{% trans "状态" %}</th>
                         <th>{% trans "上级" %}</th>
@@ -107,7 +107,7 @@
             <div id="doc-pagination" class="ispace-pagination"></div>
             <div class="admin-doc-page-size">
                 <span>{% trans "每页" %}</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20">20</option>
                     <option value="50">50</option>
@@ -208,7 +208,7 @@
 
         return `
             <tr data-doc-id="${row.id}">
-                <td><input type="checkbox" class="doc-checkbox" value="${row.id}"></td>
+                <td><input type="checkbox" class="doc-checkbox" value="${row.id}" aria-label="选择文档 ${escapeHtml(row.name)}"></td>
                 <td>${nameHtml}</td>
                 <td>${statusHtml}</td>
                 <td>${escapeHtml(row.parent || '-')}</td>

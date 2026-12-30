@@ -32,6 +32,18 @@
                         <span class="dashboard-gauge-sub">{{ sys_resources.cpu.cores }} {% trans "核" %}</span>
                     </div>
                 </div>
+                {% else %}
+                <div class="dashboard-gauge dashboard-gauge--empty">
+                    <div class="dashboard-gauge-ring" style="--gauge-pct:0%;--gauge-color:#cbd5e1;">
+                        <div class="dashboard-gauge-inner">
+                            <span class="dashboard-gauge-value">--</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-gauge-label">
+                        <span class="dashboard-gauge-name">CPU</span>
+                        <span class="dashboard-gauge-sub">{% trans "暂不可用" %}</span>
+                    </div>
+                </div>
                 {% endif %}
                 {% if sys_resources.memory %}
                 <div class="dashboard-gauge">
@@ -43,6 +55,18 @@
                     <div class="dashboard-gauge-label">
                         <span class="dashboard-gauge-name">{% trans "内存" %}</span>
                         <span class="dashboard-gauge-sub">{{ sys_resources.memory.used|filesizeformat }} / {{ sys_resources.memory.total|filesizeformat }}</span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="dashboard-gauge dashboard-gauge--empty">
+                    <div class="dashboard-gauge-ring" style="--gauge-pct:0%;--gauge-color:#cbd5e1;">
+                        <div class="dashboard-gauge-inner">
+                            <span class="dashboard-gauge-value">--</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-gauge-label">
+                        <span class="dashboard-gauge-name">{% trans "内存" %}</span>
+                        <span class="dashboard-gauge-sub">{% trans "暂不可用" %}</span>
                     </div>
                 </div>
                 {% endif %}
@@ -82,6 +106,10 @@
                 <div class="dashboard-metric-item">
                     <span class="dashboard-metric-value">{{ comment_cnt|default:"0" }}</span>
                     <span class="dashboard-metric-label">{% trans "评论总数" %}</span>
+                </div>
+                <div class="dashboard-metric-item">
+                    <span class="dashboard-metric-value">{{ today_comment_cnt|default:"0" }}</span>
+                    <span class="dashboard-metric-label">{% trans "今日评论" %}</span>
                 </div>
                 <div class="dashboard-metric-item">
                     <span class="dashboard-metric-value">{{ img_cnt }}</span>
@@ -275,7 +303,7 @@
 .dashboard-metrics {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     grid-auto-rows: 1fr;
     padding: var(--ispace-space-4) var(--ispace-space-6);
     gap: 1px;

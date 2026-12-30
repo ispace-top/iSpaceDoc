@@ -260,6 +260,73 @@
   pointer-events: none;
 }
 
+.ispace-search-hit {
+  background: var(--ispace-color-brand-100, #fef3c7);
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.ispace-search-suggestions {
+  max-width: 960px;
+  margin: var(--ispace-space-6) auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ispace-space-4);
+}
+.ispace-search-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ispace-space-2);
+}
+.ispace-search-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--ispace-radius-full, 999px);
+  background: var(--ispace-color-surface-100);
+  color: var(--ispace-color-text-secondary);
+  font-size: var(--ispace-font-sm);
+  text-decoration: none;
+}
+.ispace-search-tag:hover {
+  background: var(--ispace-color-brand-50);
+  color: var(--ispace-color-brand-600);
+}
+.ispace-search-tip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ispace-search-tip-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ispace-space-3);
+  padding: var(--ispace-space-2) 0;
+  border-bottom: 1px solid var(--ispace-color-border-light);
+  font-size: var(--ispace-font-sm);
+}
+.ispace-search-tip-list li:last-child { border-bottom: none; }
+.ispace-search-tip-list a {
+  color: var(--ispace-color-text-primary);
+  text-decoration: none;
+}
+.ispace-search-tip-list a:hover { color: var(--ispace-color-brand-500); }
+.ispace-search-tip-list span {
+  color: var(--ispace-color-text-quaternary);
+  font-size: var(--ispace-font-xs);
+  white-space: nowrap;
+}
+.ispace-search-tips {
+  max-width: 960px;
+  margin: var(--ispace-space-4) auto 0;
+  text-align: center;
+}
+@media (max-width: 768px) {
+  .ispace-search-suggestions { grid-template-columns: 1fr; }
+}
+
 /* ============================================================
    TABLES
    ============================================================ */
@@ -1370,6 +1437,18 @@ body.ispace-auth-page {
   margin-top: var(--ispace-space-1);
 }
 
+/* 验证码行：输入框占据剩余宽度，发送按钮保持自然宽度（auth-form 默认按钮是 100%） */
+.ispace-vcode-row .ispace-form-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+.ispace-auth-form .ispace-vcode-row .ispace-btn {
+  width: auto;
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
 .ispace-auth-footer {
   text-align: center;
   margin-top: var(--ispace-space-4);
@@ -1778,6 +1857,26 @@ body.ispace-auth-page {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.ispace-auth-logo img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.ispace-auth-brand {
+  font-size: var(--ispace-font-sm);
+  font-weight: var(--ispace-font-medium);
+  color: var(--ispace-color-text-secondary);
+  margin-bottom: var(--ispace-space-2);
+}
+
+.ispace-auth-theme-toggle {
+  position: fixed;
+  top: var(--ispace-space-4);
+  right: var(--ispace-space-4);
+  z-index: 10;
 }
 
 .ispace-sidebar-icon svg {
@@ -3501,4 +3600,25 @@ pre:has(.ispace-child-doc-list--empty) {
   text-align: center;
   color: var(--ispace-color-text-tertiary, #7a6f65);
   font-size: var(--ispace-font-sm, 0.875rem);
+}
+
+/* 宽屏下收窄长表单，避免输入区只占左侧一小块、右侧大片空白 */
+.ispace-main-content .ispace-form-group {
+  max-width: 820px;
+}
+.ispace-tab-content .ispace-info-table {
+  max-width: 960px;
+}
+
+/* 移动端可点击目标至少保持约 36px，降低误触和漏触 */
+@media (max-width: 768px) {
+  .ispace-btn-icon-sm {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+  }
+  .ispace-notification-tab {
+    min-height: 36px;
+    padding: 0 12px;
+  }
 }

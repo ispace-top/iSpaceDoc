@@ -433,10 +433,18 @@ def admin_overview(request):
         attachment_cnt = Attachment.objects.all().count()
         # 评论总数
         comment_cnt = DocComment.objects.filter(is_active=True).count()
+        # 今日评论
+        today_comment_cnt = DocComment.objects.filter(
+            is_active=True, create_time__date=today
+        ).count()
         # 文档动态
         doc_active_list = Doc.objects.all().order_by('-modify_time')[:5]
-        # 最近审计日志
-        audit_logs = AuditLog.objects.select_related('user').all().order_by('-created_at')[:10]
+        # 最近审计日志（排除请求级 POST/GET 日志，仪表盘只展示可理解的业务事件）
+        recent_audit = AuditLog.objects.select_related('user').all().order_by('-created_at')[:50]
+        audit_logs = [
+            log for log in recent_audit
+            if not re.match(r'^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S+', (log.detail or '').strip())
+        ][:10]
 
         # 系统资源监控
         sys_resources = _get_system_resources()

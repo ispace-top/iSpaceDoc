@@ -24,7 +24,7 @@
     <div class="ispace-card-header">
         <h3 class="ispace-card-title">{% trans "通知管理" %}</h3>
         <div style="display:flex;align-items:center;gap:var(--ispace-space-3);flex-wrap:wrap;flex:1;justify-content:flex-end;">
-            <input type="text" class="ispace-form-input" id="filterRecipient" placeholder="{% trans '接收者' %}" style="max-width:120px;">
+            <input type="text" class="ispace-form-input" id="filterRecipient" placeholder="{% trans '接收者' %}" style="max-width:120px;" aria-label="{% trans '按接收者筛选' %}">
             <select class="ispace-form-select" id="filterType" style="max-width:120px;">
                 <option value="">{% trans "全部类型" %}</option>
                 <option value="system">{% trans "系统通知" %}</option>
@@ -66,7 +66,7 @@
             <div id="notifPagination"></div>
             <div class="admin-notifications-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20" selected>20</option>
                     <option value="50">50</option>

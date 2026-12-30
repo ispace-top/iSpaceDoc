@@ -25,7 +25,7 @@
     <div class="ispace-card-header">
         <h3 class="ispace-card-title">{% trans "文档回收站" %}</h3>
         <div style="display:flex;align-items:center;gap:var(--ispace-space-3);">
-            <input type="text" id="trashSearch" class="ispace-form-input" placeholder="{% trans '搜索文档名称...' %}" style="max-width:200px;">
+            <input type="text" id="trashSearch" class="ispace-form-input" placeholder="{% trans '搜索文档名称...' %}" style="max-width:200px;" aria-label="{% trans '搜索回收站文档' %}">
             <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="searchBtn">{% trans "搜索" %}</button>
         </div>
         <div style="display:flex;gap:var(--ispace-space-2);">
@@ -53,7 +53,7 @@
             <div id="trashPagination"></div>
             <div class="admin-trash-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20" selected>20</option>
                     <option value="50">50</option>

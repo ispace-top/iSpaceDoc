@@ -32,7 +32,7 @@
 <div class="ispace-card">
     <div class="ispace-card-header" style="display:flex;align-items:center;">
         <div style="display:flex;align-items:center;gap:var(--ispace-space-3);">
-            <input type="text" id="groupSearch" class="ispace-form-input" placeholder="{% trans '搜索分组名称...' %}" style="max-width:200px;">
+            <input type="text" id="groupSearch" class="ispace-form-input" placeholder="{% trans '搜索分组名称...' %}" style="max-width:200px;" aria-label="{% trans '搜索分组名称' %}">
             <button class="ispace-btn ispace-btn-secondary ispace-btn-sm" id="searchBtn">{% trans "搜索" %}</button>
         </div>
         <button class="ispace-btn ispace-btn-primary ispace-btn-sm" id="createBtn" style="margin-left:auto;">{% trans "新增分组" %}</button>
@@ -57,7 +57,7 @@
             <div id="groupPagination"></div>
             <div class="admin-group-page-size">
                 <span>每页</span>
-                <select id="page-size-select">
+                <select id="page-size-select" aria-label="每页显示条数">
                     <option value="10">10</option>
                     <option value="20" selected>20</option>
                     <option value="50">50</option>
@@ -102,7 +102,7 @@
         </div>
         <div class="modal-body">
             <div style="margin-bottom:var(--ispace-space-3)">
-                <input type="text" class="ispace-form-input" id="addMemberSearch" placeholder="{% trans '搜索用户添加...' %}">
+                <input type="text" class="ispace-form-input" id="addMemberSearch" placeholder="{% trans '搜索用户添加...' %}" aria-label="{% trans '搜索要添加的用户' %}">
                 <div id="memberSearchResults" style="max-height:160px;overflow-y:auto;margin-top:4px"></div>
             </div>
             <div id="memberList" style="max-height:300px;overflow-y:auto"></div>
@@ -128,7 +128,7 @@
     function getCSRF() { var t = document.querySelector('[name=csrfmiddlewaretoken]'); return t ? t.value : ''; }
 
     function loadGroups() {
-        var url = '/admin/admin/api/groups/manage/?page=' + currentPage + '&size=' + getPageSize();
+        var url = '/admin/api/groups/manage/?page=' + currentPage + '&size=' + getPageSize();
         if (currentQuery) url += '&q=' + encodeURIComponent(currentQuery);
         fetch(url, { headers: { 'X-CSRFToken': getCSRF() } })
         .then(function(r) { return r.json(); }).then(function(d) {

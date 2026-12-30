@@ -17,4 +17,43 @@
         </div>
     </form>
 </div>
+
+{% if popular_tags or recent_docs %}
+<div class="ispace-search-suggestions">
+    {% if popular_tags %}
+    <section class="ispace-card">
+        <div class="ispace-card-header">
+            <h2 class="ispace-card-title">{% trans "热门标签" %}</h2>
+        </div>
+        <div class="ispace-card-body">
+            <div class="ispace-search-tag-list">
+                {% for tag in popular_tags %}
+                <a class="ispace-search-tag" href="{% url 'search' %}?kw={{ tag.name|urlencode }}&type=doc">#{{ tag.name }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    {% if recent_docs %}
+    <section class="ispace-card">
+        <div class="ispace-card-header">
+            <h2 class="ispace-card-title">{% trans "最近更新" %}</h2>
+        </div>
+        <div class="ispace-card-body">
+            <ul class="ispace-search-tip-list">
+                {% for doc in recent_docs %}
+                <li><a href="{% url 'doc_id' doc_id=doc.id %}" data-spa>{{ doc.name }}</a><span>{{ doc.modify_time|date:"Y-m-d" }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="ispace-search-tips">
+    <p class="ispace-text-sm ispace-text-tertiary">
+        {% trans "搜索提示：支持文档标题与正文搜索；输入关键词后按 Enter 或点击搜索；在结果页可以按时间筛选。" %}
+    </p>
+</div>
 {% endblock %}

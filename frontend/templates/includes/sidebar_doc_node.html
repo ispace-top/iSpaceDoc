@@ -17,7 +17,7 @@
             {% endif %}
         </span>
         <a href="{% url 'doc_by_id' doc_id=doc.id %}"
-           class="ispace-tree-link ispace-sidebar-link" data-doc-id="{{ doc.id }}" data-spa>
+           class="ispace-tree-link ispace-sidebar-link" data-doc-id="{{ doc.id }}" data-spa title="{{ doc.name }}">
             <span class="ispace-truncate">{{ doc.name }}</span>
         </a>
     </div>
