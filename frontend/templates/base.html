@@ -50,6 +50,7 @@
     {% block styles %}
     {% endblock %}
     {% block head_extra %}{% endblock %}
+    <link rel="stylesheet" href="{% built_static 'css/theme/redesign.css' %}?v={{ isdoc_version }}">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -63,7 +64,7 @@
     {% endif %}
 
     {% block layout %}
-    <div class="ispace-app-layout has-sidebar {% block layout_class %}{% endblock %}">
+    <div class="ispace-app-layout has-sidebar {% if user.is_authenticated %}has-mobile-nav{% endif %} {% block layout_class %}{% endblock %}">
         {% if not is_spa_request %}
         {% if request.GET.embed != '1' %}
         {% block header %}
@@ -136,6 +137,10 @@
         {% if request.GET.embed != '1' %}
         {% block footer %}{% include "includes/footer.html" %}{% endblock %}
         {% endif %}
+        {% endif %}
+
+        {% if user.is_authenticated and request.GET.embed != '1' and not is_spa_request %}
+        {% include "includes/mobile_bottom_nav.html" %}
         {% endif %}
     </div>
     {% endblock %}

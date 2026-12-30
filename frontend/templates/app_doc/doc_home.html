@@ -5,6 +5,19 @@
 {% block title %}{{ site_name|default:"爱思文档" }} — {% if site_sub_name %}{{ site_sub_name }}{% else %}{% trans "爱要春风化雨，思必汇流成渊" %}{% endif %}{% endblock %}
 
 {% block body_class %}ispace-page-body{% endblock %}
+{% block layout_class %}ispace-hf-shell{% endblock %}
+
+{% block breadcrumb %}
+<span class="hf-header-crumb"><span>{% trans "工作台" %}</span><span class="sep">/</span><span class="current">{% trans "首页" %}</span></span>
+{% endblock %}
+
+{% block header_actions_extra %}
+{% if user.is_authenticated %}
+<a href="/?create=1" class="hf-header-create" aria-label="{% trans '新建文档' %}" title="{% trans '新建文档' %}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</a>
+{% endif %}
+{% endblock %}
 
 {% block header_logo %}
 {{ block.super }}
@@ -440,76 +453,176 @@
 {% block content %}
 
 <div id="home-view-wrap">
-
-{# ---- Welcome Banner (新用户欢迎横幅) ---- #}
-<div class="ispace-welcome-banner" id="welcomeBanner" style="display:none;">
-    <svg class="ispace-welcome-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-    </svg>
-    <div class="ispace-welcome-banner-body">
-        <div class="ispace-welcome-banner-title">{% trans "欢迎加入" %} {{ site_name|default:"爱思文档" }} 🎉</div>
-        <div class="ispace-welcome-banner-text">{% trans "点击查看《快速入门指南》，开始您的知识管理之旅。" %}</div>
-        <div class="ispace-welcome-banner-actions">
-            <a href="/pages/0/" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "查看使用文档" %}</a>
-            <a href="/?create=1" class="ispace-btn ispace-btn-outline ispace-btn-sm">{% trans "开始创作" %}</a>
+{% if is_auth %}
+<div class="hf-workbench">
+    <div class="hf-workbench-head">
+        <div>
+            <p class="hf-kicker">{% trans "工作台" %} · {% now "Y年n月j日" %}</p>
+            <h1>{{ greeting }}，{{ user.first_name|default:user.username }}</h1>
+            <p class="hf-workbench-lead">{% trans "把重要的知识放在手边，继续今天的工作。" %}</p>
+        </div>
+        <div class="hf-page-actions">
+            <a href="/?create=1" class="ispace-btn ispace-btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                {% trans "新建文档" %}
+            </a>
         </div>
     </div>
-    <button class="ispace-welcome-banner-close" onclick="dismissWelcomeBanner()" title="{% trans '关闭' %}">✕</button>
-</div>
 
+    {# Mobile workbench search: the desktop search lives in the global header. #}
+    <form class="hf-mobile-search" method="get" action="{% url 'search' %}" role="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="search" name="kw" placeholder="{% trans '搜索文档、标签或命令...' %}" aria-label="{% trans '搜索文档' %}" autocomplete="off">
+        <input type="hidden" name="type" value="doc">
+    </form>
 
-{# ---- Authenticated User: Recent Favorites ---- #}
-{% if is_auth %}
-<div class="home-funcbar">
-    <div class="home-funcbar-left">
-        <span class="home-funcbar-label">{% trans "最近收藏" %}</span>
+    {# ---- Welcome Banner (新用户欢迎横幅) ---- #}
+    {% if not recent_docs %}
+    <div class="ispace-welcome-banner" id="welcomeBanner" style="display:none;">
+        <svg class="ispace-welcome-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+        </svg>
+        <div class="ispace-welcome-banner-body">
+            <div class="ispace-welcome-banner-title">{% trans "欢迎加入" %} {{ site_name|default:"爱思文档" }} 🎉</div>
+            <div class="ispace-welcome-banner-text">{% trans "点击查看《快速入门指南》，开始您的知识管理之旅。" %}</div>
+            <div class="ispace-welcome-banner-actions">
+                <a href="/pages/0/" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "查看使用文档" %}</a>
+                <a href="/?create=1" class="ispace-btn ispace-btn-outline ispace-btn-sm">{% trans "开始创作" %}</a>
+            </div>
+        </div>
+        <button class="ispace-welcome-banner-close" onclick="dismissWelcomeBanner()" title="{% trans '关闭' %}">✕</button>
     </div>
-    <div class="home-funcbar-right">
-        <button class="ispace-btn ispace-btn-ghost ispace-btn-sm" id="favExpandBtn" onclick="toggleFavExpand()" style="display:none;">
-            <span id="favExpandText">{% trans "展开" %}</span>
-            <svg id="favExpandIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition:transform 0.2s"><polyline points="6 9 12 15 18 9"/></svg>
+    {% endif %}
+
+    {% if continue_doc %}
+    <div class="hf-continue-card" id="continueReadingCard" data-doc-id="{{ continue_doc.doc_id }}">
+        <button type="button" class="hf-continue-close" id="continueReadingClose" aria-label="{% trans '关闭继续阅读' %}" title="{% trans '关闭继续阅读' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
+        <div class="hf-continue-copy">
+            <div class="hf-continue-top">
+                <span class="hf-chip-label">{% trans "继续阅读" %}</span>
+                <span class="hf-continue-date">{% trans "最近更新" %} {{ continue_doc.modify_time|date:"m-d H:i" }}</span>
+            </div>
+            <h2 class="hf-continue-title">{{ continue_doc.name }}</h2>
+            <p class="hf-continue-desc">{% if continue_doc.summary %}{{ continue_doc.summary }}{% else %}{% trans "从上次停下的地方继续阅读。" %}{% endif %}</p>
+        </div>
+        <div class="hf-continue-side">
+            <div class="hf-continue-progress" id="continueReadingProgress" hidden><span></span></div>
+            <div class="hf-continue-meta"><span id="continueReadingPercent">{% trans "继续上次的阅读" %}</span><span>{% trans "点击继续" %}</span></div>
+            <div class="hf-continue-cta">
+                <a href="{{ continue_doc.url }}" class="ispace-btn" data-spa>
+                    {% trans "继续阅读" %}
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+            </div>
+        </div>
     </div>
-</div>
-{% if recent_favorites %}
-<div class="home-card-scroll-wrap" id="favScrollWrap">
-    <div class="home-card-scroll-container" id="favScrollContainer">
-        <div class="home-card-grid" id="favGrid">
-            {% for fav in recent_favorites %}
-            <a href="{{ fav.url }}" class="home-card" data-spa>
-                <div class="home-card-row">
-                    <span class="home-card-icon-fallback">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+    {% endif %}
+
+    {% if recent_docs %}
+    <div class="hf-section">
+        <div class="hf-section-head">
+            <h2>{% trans "最近文档" %}</h2>
+            <a class="hf-section-link" href="{% url 'user_center' %}?tab=history">{% trans "查看全部" %}
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+        </div>
+        <div class="hf-doc-grid">
+            {% for doc in recent_docs %}
+            <a href="{% url 'doc_by_id' doc_id=doc.id %}" class="hf-doc-card" data-spa>
+                <div class="hf-doc-card-top">
+                    <span class="hf-doc-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>
                     </span>
-                    <h3 class="home-card-title">{{ fav.name }}</h3>
+                    <span class="hf-doc-chip">{% trans "文档" %}</span>
+                </div>
+                <h3>{{ doc.name }}</h3>
+                <p>{{ doc.pre_content|default:""|truncatechars:86 }}</p>
+                <div class="hf-doc-meta">
+                    <span class="hf-doc-avatar">{{ doc.create_user.first_name|default:doc.create_user.username|slice:":1"|upper }}</span>
+                    <span>{{ doc.create_user.first_name|default:doc.create_user.username }}</span>
+                    <span>·</span>
+                    <span>{{ doc.modify_time|date:"m-d H:i" }}</span>
                 </div>
             </a>
             {% endfor %}
-            <a href="/my/?tab=my_collects" class="home-card" id="favMoreCard" style="display:none;" data-spa>
-                <div class="home-card-row">
-                    <span class="home-card-icon-fallback" style="background:var(--ispace-color-warning-50,#fef9e7);color:var(--ispace-color-warning-600,#e67e22);">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-                    </span>
-                    <h3 class="home-card-title" style="color:var(--ispace-color-warning-600,#e67e22);">{% trans "查看更多" %}</h3>
-                </div>
-            </a>
         </div>
     </div>
-    <button class="home-card-scroll-btn home-card-scroll-btn-left ispace-btn ispace-btn-ghost ispace-btn-icon" id="favScrollLeft" aria-label="向左滚动" style="display:none;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <button class="home-card-scroll-btn home-card-scroll-btn-right ispace-btn ispace-btn-ghost ispace-btn-icon" id="favScrollRight" aria-label="向右滚动" style="display:none;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-    </button>
-</div>
-{% else %}
-<div class="ispace-empty-state ispace-empty-state--compact">
-    <svg class="ispace-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-    <h3 class="ispace-empty-state-title">{% trans "暂无收藏" %}</h3>
-    <p class="ispace-empty-state-description">{% trans "浏览文档时点击收藏按钮即可添加到此处" %}</p>
-</div>
-{% endif %}
+    {% endif %}
 
+    <div class="hf-workbench-lower">
+        <section class="hf-panel hf-recent-panel" id="hfRecentPanel" style="display:none;">
+            <div class="home-recent-section" id="recent-views-section" style="display:none;">
+                <div class="home-section-header">
+                    <h2 class="home-section-title">{% trans "最近浏览" %}</h2>
+                    <a class="hf-section-link" href="{% url 'user_center' %}?tab=history">{% trans "全部记录" %} →</a>
+                </div>
+                <div class="home-doc-list" id="recent-views-container"></div>
+            </div>
+        </section>
+
+        <section class="hf-panel hf-fav-panel">
+            <div class="home-funcbar">
+                <div class="home-funcbar-left">
+                    <span class="home-funcbar-label">{% trans "我的收藏" %}</span>
+                </div>
+                <div class="home-funcbar-right">
+                    <a href="{% url 'user_center' %}?tab=my_collects" class="hf-section-link" style="margin-right:5px;font-size:11px;">{% trans "管理" %} →</a>
+                    <button class="ispace-btn ispace-btn-ghost ispace-btn-sm" id="favExpandBtn" onclick="toggleFavExpand()" style="display:none;">
+                        <span id="favExpandText">{% trans "展开" %}</span>
+                        <svg id="favExpandIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition:transform 0.2s"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                </div>
+            </div>
+            {% if recent_favorites %}
+            <div class="home-card-scroll-wrap" id="favScrollWrap">
+                <div class="home-card-scroll-container" id="favScrollContainer">
+                    <div class="home-card-grid" id="favGrid">
+                        {% for fav in recent_favorites %}
+                        <a href="{{ fav.url }}" class="home-card" data-spa>
+                            <div class="home-card-row">
+                                <span class="home-card-icon-fallback">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                                </span>
+                                <h3 class="home-card-title">{{ fav.name }}</h3>
+                            </div>
+                        </a>
+                        {% endfor %}
+                        <a href="/my/?tab=my_collects" class="home-card" id="favMoreCard" style="display:none;" data-spa>
+                            <div class="home-card-row">
+                                <span class="home-card-icon-fallback" style="background:var(--ispace-color-warning-50,#fef9e7);color:var(--ispace-color-warning-600,#e67e22);">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                                </span>
+                                <h3 class="home-card-title" style="color:var(--ispace-color-warning-600,#e67e22);">{% trans "查看更多" %}</h3>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+                <button class="home-card-scroll-btn home-card-scroll-btn-left ispace-btn ispace-btn-ghost ispace-btn-icon" id="favScrollLeft" aria-label="{% trans '向左滚动' %}" style="display:none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button class="home-card-scroll-btn home-card-scroll-btn-right ispace-btn ispace-btn-ghost ispace-btn-icon" id="favScrollRight" aria-label="{% trans '向右滚动' %}" style="display:none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+            </div>
+            {% else %}
+            <div class="ispace-empty-state ispace-empty-state--compact">
+                <svg class="ispace-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <h3 class="ispace-empty-state-title">{% trans "暂无收藏" %}</h3>
+                <p class="ispace-empty-state-description">{% trans "浏览文档时点击收藏按钮即可添加到此处" %}</p>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="hf-panel home-recent-section hf-drafts-panel" id="drafts-section" style="display:none;">
+        <div class="home-section-header">
+            <h2 class="home-section-title">{% trans "继续编辑" %}</h2>
+        </div>
+        <div class="home-doc-list" id="drafts-container"></div>
+    </div>
+</div>
 {% else %}
 {# ---- Guest: Unified Welcome ---- #}
 <div class="ispace-hero">
@@ -555,24 +668,13 @@
     {% endfor %}
 </div>
 {% endif %}
-{% endif %}
-
-{# ---- Recently Viewed Section (AJAX 加载) ---- #}
-<div class="home-recent-section" id="recent-views-section" style="display:none;">
+<div class="home-recent-section hf-guest-recent" id="recent-views-section" style="display:none;">
     <div class="home-section-header">
         <h2 class="home-section-title">{% trans "最近浏览" %}</h2>
     </div>
     <div class="home-doc-list" id="recent-views-container"></div>
 </div>
-
-{# ---- Continue Editing Drafts ---- #}
-<div class="home-recent-section" id="drafts-section" style="display:none;">
-    <div class="home-section-header">
-        <h2 class="home-section-title">{% trans "继续编辑" %}</h2>
-    </div>
-    <div class="home-doc-list" id="drafts-container"></div>
-</div>
-
+{% endif %}
 </div>{# end home-view-wrap #}
 {% include "includes/inline_editor.html" %}
 {% endblock %}
@@ -805,6 +907,7 @@ function escapeHtml(str) {
     var container = document.getElementById('recent-views-container');
     var section = document.getElementById('recent-views-section');
     if (!container || !section) return;
+    var recentPanel = section.closest('.hf-recent-panel');
 
     RecentViews.init({
         container: container,
@@ -839,11 +942,56 @@ function escapeHtml(str) {
         },
         onLoaded: function() {
             section.style.display = '';
+            if (recentPanel) recentPanel.style.display = '';
         },
         onEmpty: function() {
             section.style.display = 'none';
+            if (recentPanel) recentPanel.style.display = 'none';
         }
     });
+})();
+
+// Continue reading: real last-opened document + local progress + dismiss preference
+(function() {
+    var card = document.getElementById('continueReadingCard');
+    if (!card) return;
+    var docId = card.getAttribute('data-doc-id');
+    if (!docId) return;
+    var dismissKey = 'ispace_continue_dismissed_' + docId;
+    var progressKey = 'ispace_reading_progress_' + docId;
+
+    try {
+        if (localStorage.getItem(dismissKey) === '1') {
+            card.style.display = 'none';
+            return;
+        }
+    } catch (e) {}
+
+    var progress = 0;
+    try {
+        progress = parseInt(localStorage.getItem(progressKey) || '0', 10) || 0;
+    } catch (e) {}
+    if (progress > 0) {
+        progress = Math.min(100, Math.max(1, progress));
+        var progressWrap = document.getElementById('continueReadingProgress');
+        var progressLabel = document.getElementById('continueReadingPercent');
+        if (progressWrap) {
+            progressWrap.hidden = false;
+            var bar = progressWrap.querySelector('span');
+            if (bar) bar.style.width = progress + '%';
+        }
+        if (progressLabel) progressLabel.textContent = '{% trans "已读" %} ' + progress + '%';
+    } else {
+        card.classList.add('is-no-progress');
+    }
+
+    var closeBtn = document.getElementById('continueReadingClose');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            card.style.display = 'none';
+            try { localStorage.setItem(dismissKey, '1'); } catch (e) {}
+        });
+    }
 })();
 
 // Load drafts for "continue editing" section

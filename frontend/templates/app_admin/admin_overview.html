@@ -6,460 +6,317 @@
 {% block body_class %}ispace-page-body{% endblock %}
 
 {% block content %}
-<div class="dashboard-wrapper">
-
-{# ── 运行状态 ── #}
-<div class="dashboard-card dashboard-status-card">
-    <div class="dashboard-card-header">
-        <h3 class="dashboard-card-title">{% trans "运行状态" %}</h3>
-        <div class="dashboard-card-header-meta">
-            <time class="dashboard-date">{{ today|date:"Y-m-d" }} {% now "l" %}</time>
+<div class="adm-dash">
+    <header class="adm-head">
+        <div>
+            <p class="adm-kicker">{% trans "系统总览" %} · {{ today|date:"Y-m-d" }}</p>
+            <h1>{% trans "系统总览" %}</h1>
+            <p class="adm-lead">{% trans "网站运行状态、内容增长与最近的管理动态。" %}</p>
         </div>
+        <div class="adm-head-actions">
+            <a href="{% url 'doc_manage' %}" class="adm-btn">{% trans "文档管理" %}</a>
+            <a href="{% url 'admin_health' %}" class="adm-btn adm-btn-primary">{% trans "系统健康" %}</a>
+        </div>
+    </header>
+
+    <div class="adm-kpis">
+        <a href="{% url 'doc_manage' %}" class="adm-kpi">
+            <div class="adm-kpi-top">
+                <span class="adm-kpi-label">{% trans "文档总数" %}</span>
+                <span class="adm-kpi-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>
+                </span>
+            </div>
+            <div class="adm-kpi-value">{{ doc_cnt }}<small>{% trans "篇已发布" %}</small></div>
+            <div class="adm-kpi-foot"><span class="adm-up">{% trans "今日新增" %} {{ today_doc_cnt|default:"0" }}</span></div>
+        </a>
+
+        <a href="{% url 'user_manage' %}" class="adm-kpi">
+            <div class="adm-kpi-top">
+                <span class="adm-kpi-label">{% trans "用户总数" %}</span>
+                <span class="adm-kpi-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2"/><path d="M16 4.5a3 3 0 0 1 0 5.8M17 15a5 5 0 0 1 4 5"/></svg>
+                </span>
+            </div>
+            <div class="adm-kpi-value">{{ user_cnt }}<small>{% trans "位用户" %}</small></div>
+            <div class="adm-kpi-foot">{% trans "7天活跃" %} {{ active_user_cnt|default:"0" }}</div>
+        </a>
+
+        <a href="{% url 'admin_comments' %}" class="adm-kpi">
+            <div class="adm-kpi-top">
+                <span class="adm-kpi-label">{% trans "评论与互动" %}</span>
+                <span class="adm-kpi-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>
+                </span>
+            </div>
+            <div class="adm-kpi-value">{{ comment_cnt|default:"0" }}<small>{% trans "条评论" %}</small></div>
+            <div class="adm-kpi-foot">{% trans "今日评论" %} {{ today_comment_cnt|default:"0" }}</div>
+        </a>
+
+        <a href="{% url 'admin_storage' %}" class="adm-kpi">
+            <div class="adm-kpi-top">
+                <span class="adm-kpi-label">{% trans "存储使用" %}</span>
+                <span class="adm-kpi-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+                </span>
+            </div>
+            {% if sys_resources.disk %}
+            <div class="adm-kpi-value">{{ sys_resources.disk.percent|floatformat:"0" }}<small>%</small></div>
+            <div class="adm-kpi-foot">{{ sys_resources.disk.used|filesizeformat }} / {{ sys_resources.disk.total|filesizeformat }}</div>
+            {% else %}
+            <div class="adm-kpi-value">--</div>
+            <div class="adm-kpi-foot">{% trans "暂不可用" %}</div>
+            {% endif %}
+        </a>
     </div>
-    <div class="dashboard-card-body">
-        <div class="dashboard-status-layout">
-            {# 左侧：3个仪表盘 #}
-            <div class="dashboard-gauges">
+
+    <div class="adm-grid">
+        <section class="adm-card adm-chart-card">
+            <div class="adm-card-head">
+                <div>
+                    <h2>{% trans "内容活跃" %}</h2>
+                    <p>{% trans "最近 14 天有新增或编辑的文档数（按日去重）" %}</p>
+                </div>
+                <a href="{% url 'admin_audit_log' %}" class="adm-card-link">{% trans "审计日志" %} →</a>
+            </div>
+            {% if activity_max %}
+            <div class="adm-chart-wrap">
+                <svg viewBox="0 0 640 190" role="img" aria-label="{% trans '最近14天文档活跃趋势' %}" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="admActivityFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2f6bff" stop-opacity=".24"/>
+                            <stop offset="100%" stop-color="#2f6bff" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <line x1="16" y1="45" x2="624" y2="45" stroke="#edf1f7" stroke-width="1"/>
+                    <line x1="16" y1="95" x2="624" y2="95" stroke="#edf1f7" stroke-width="1"/>
+                    <line x1="16" y1="145" x2="624" y2="145" stroke="#edf1f7" stroke-width="1"/>
+                    <path d="{{ chart_area }}" fill="url(#admActivityFill)"/>
+                    <polyline points="{{ chart_points }}" fill="none" stroke="#3471ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="{{ chart_last_x }}" cy="{{ chart_last_y }}" r="4.5" fill="#fff" stroke="#3471ee" stroke-width="2.5"/>
+                    {% for item in chart_x_labels %}
+                    <text x="{{ item.x }}" y="184" text-anchor="middle" font-size="10" fill="#89929e">{{ item.label }}</text>
+                    {% endfor %}
+                </svg>
+            </div>
+            <div class="adm-chart-foot">
+                <span><b>{{ recent_created_total }}</b> {% trans "篇新增" %}</span>
+                <span><b>{{ activity_total }}</b> {% trans "篇次活跃" %}</span>
+                <span class="adm-chart-note">{% trans "数据来自文档创建与更新时间，不使用示例曲线。" %}</span>
+            </div>
+            {% else %}
+            <div class="adm-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+                <p>{% trans "最近 14 天暂无文档活动" %}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="adm-card adm-runtime-card">
+            <div class="adm-card-head">
+                <div>
+                    <h2>{% trans "运行状态" %}</h2>
+                    <p>{% trans "当前实例的 CPU、内存与磁盘" %}</p>
+                </div>
+                <a href="{% url 'admin_health' %}" class="adm-card-link">{% trans "系统健康" %} →</a>
+            </div>
+            <div class="adm-runtime-list">
                 {% if sys_resources.cpu %}
-                <div class="dashboard-gauge">
-                    <div class="dashboard-gauge-ring" style="--gauge-pct:{{ sys_resources.cpu.percent|floatformat:'0' }}%;--gauge-color:#3b82f6;">
-                        <div class="dashboard-gauge-inner">
-                            <span class="dashboard-gauge-value">{{ sys_resources.cpu.percent|floatformat:"0" }}<small>%</small></span>
-                        </div>
-                    </div>
-                    <div class="dashboard-gauge-label">
-                        <span class="dashboard-gauge-name">CPU</span>
-                        <span class="dashboard-gauge-sub">{{ sys_resources.cpu.cores }} {% trans "核" %}</span>
-                    </div>
+                <div class="adm-runtime-row">
+                    <span class="adm-dot {% if sys_resources.cpu.percent > 85 %}warn{% endif %}"></span>
+                    <div class="adm-runtime-info"><div class="adm-runtime-name">CPU</div><div class="adm-runtime-sub">{{ sys_resources.cpu.cores }} {% trans "核" %}</div></div>
+                    <span class="adm-runtime-val">{{ sys_resources.cpu.percent|floatformat:"0" }}%</span>
                 </div>
                 {% else %}
-                <div class="dashboard-gauge dashboard-gauge--empty">
-                    <div class="dashboard-gauge-ring" style="--gauge-pct:0%;--gauge-color:#cbd5e1;">
-                        <div class="dashboard-gauge-inner">
-                            <span class="dashboard-gauge-value">--</span>
-                        </div>
-                    </div>
-                    <div class="dashboard-gauge-label">
-                        <span class="dashboard-gauge-name">CPU</span>
-                        <span class="dashboard-gauge-sub">{% trans "暂不可用" %}</span>
-                    </div>
-                </div>
+                <div class="adm-runtime-row"><span class="adm-dot muted"></span><div class="adm-runtime-info"><div class="adm-runtime-name">CPU</div><div class="adm-runtime-sub">{% trans "暂不可用" %}</div></div><span class="adm-runtime-val muted">--</span></div>
                 {% endif %}
                 {% if sys_resources.memory %}
-                <div class="dashboard-gauge">
-                    <div class="dashboard-gauge-ring" style="--gauge-pct:{{ sys_resources.memory.percent|floatformat:'0' }}%;--gauge-color:#f59e0b;">
-                        <div class="dashboard-gauge-inner">
-                            <span class="dashboard-gauge-value">{{ sys_resources.memory.percent|floatformat:"0" }}<small>%</small></span>
-                        </div>
-                    </div>
-                    <div class="dashboard-gauge-label">
-                        <span class="dashboard-gauge-name">{% trans "内存" %}</span>
-                        <span class="dashboard-gauge-sub">{{ sys_resources.memory.used|filesizeformat }} / {{ sys_resources.memory.total|filesizeformat }}</span>
-                    </div>
+                <div class="adm-runtime-row">
+                    <span class="adm-dot {% if sys_resources.memory.percent > 85 %}warn{% endif %}"></span>
+                    <div class="adm-runtime-info"><div class="adm-runtime-name">{% trans "内存" %}</div><div class="adm-runtime-sub">{{ sys_resources.memory.used|filesizeformat }} / {{ sys_resources.memory.total|filesizeformat }}</div></div>
+                    <span class="adm-runtime-val">{{ sys_resources.memory.percent|floatformat:"0" }}%</span>
                 </div>
                 {% else %}
-                <div class="dashboard-gauge dashboard-gauge--empty">
-                    <div class="dashboard-gauge-ring" style="--gauge-pct:0%;--gauge-color:#cbd5e1;">
-                        <div class="dashboard-gauge-inner">
-                            <span class="dashboard-gauge-value">--</span>
-                        </div>
-                    </div>
-                    <div class="dashboard-gauge-label">
-                        <span class="dashboard-gauge-name">{% trans "内存" %}</span>
-                        <span class="dashboard-gauge-sub">{% trans "暂不可用" %}</span>
-                    </div>
-                </div>
+                <div class="adm-runtime-row"><span class="adm-dot muted"></span><div class="adm-runtime-info"><div class="adm-runtime-name">{% trans "内存" %}</div><div class="adm-runtime-sub">{% trans "暂不可用" %}</div></div><span class="adm-runtime-val muted">--</span></div>
                 {% endif %}
                 {% if sys_resources.disk %}
-                <div class="dashboard-gauge">
-                    <div class="dashboard-gauge-ring" style="--gauge-pct:{{ sys_resources.disk.percent|floatformat:'0' }}%;--gauge-color:#8b5cf6;">
-                        <div class="dashboard-gauge-inner">
-                            <span class="dashboard-gauge-value">{{ sys_resources.disk.percent|floatformat:"0" }}<small>%</small></span>
-                        </div>
-                    </div>
-                    <div class="dashboard-gauge-label">
-                        <span class="dashboard-gauge-name">{% trans "磁盘" %}</span>
-                        <span class="dashboard-gauge-sub">{{ sys_resources.disk.used|filesizeformat }} / {{ sys_resources.disk.total|filesizeformat }}</span>
-                    </div>
+                <div class="adm-runtime-row">
+                    <span class="adm-dot {% if sys_resources.disk.percent > 85 %}warn{% endif %}"></span>
+                    <div class="adm-runtime-info"><div class="adm-runtime-name">{% trans "磁盘" %}</div><div class="adm-runtime-sub">{{ sys_resources.disk.used|filesizeformat }} / {{ sys_resources.disk.total|filesizeformat }}</div></div>
+                    <span class="adm-runtime-val">{{ sys_resources.disk.percent|floatformat:"0" }}%</span>
                 </div>
+                {% else %}
+                <div class="adm-runtime-row"><span class="adm-dot muted"></span><div class="adm-runtime-info"><div class="adm-runtime-name">{% trans "磁盘" %}</div><div class="adm-runtime-sub">{% trans "暂不可用" %}</div></div><span class="adm-runtime-val muted">--</span></div>
                 {% endif %}
             </div>
+        </section>
+    </div>
 
-            {# 右侧：网站数据指标 #}
-            <div class="dashboard-metrics">
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ user_cnt }}</span>
-                    <span class="dashboard-metric-label">{% trans "用户总数" %}</span>
+    <div class="adm-grid">
+        <section class="adm-card">
+            <div class="adm-card-head">
+                <div>
+                    <h2>{% trans "最近活动" %}</h2>
+                    <p>{% trans "只展示业务事件，请求日志留在审计日志" %}</p>
                 </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ active_user_cnt|default:"0" }}</span>
-                    <span class="dashboard-metric-label">{% trans "7天活跃" %}</span>
+                <a href="{% url 'admin_audit_log' %}" class="adm-card-link">{% trans "全部审计日志" %} →</a>
+            </div>
+            {% if audit_logs or doc_active_list %}
+            <ul class="adm-activity-list">
+                {% for log in audit_logs|slice:":3" %}
+                <li class="adm-activity-row">
+                    <span class="adm-avatar">{{ log.user.first_name|default:log.user.username|slice:":1"|upper }}</span>
+                    <div class="adm-activity-content">
+                        <p><strong>{{ log.user.first_name|default:log.user.username }}</strong> {{ log.get_action_display }}{% if log.detail %} — <span>{{ log.detail|truncatechars:58 }}</span>{% endif %}</p>
+                        <time>{{ log.created_at|date:"m-d H:i" }}</time>
+                    </div>
+                </li>
+                {% endfor %}
+                {% for doc in doc_active_list|slice:":3" %}
+                <li class="adm-activity-row">
+                    <span class="adm-avatar">{{ doc.create_user.first_name|default:doc.create_user.username|slice:":1"|upper }}</span>
+                    <div class="adm-activity-content">
+                        <p>{{ doc.create_user.first_name|default:doc.create_user.username }} {% if doc.status == 1 %}{% trans "发布了文档" %}{% elif doc.status == 0 %}{% trans "保存了文档" %}{% else %}{% trans "删除了文档" %}{% endif %} <a href="{% if doc.status == 0 %}{% url 'modify_doc' doc.id %}{% else %}{% url 'doc_by_id' doc_id=doc.id %}{% endif %}" target="_blank">{{ doc.name|truncatechars:36 }}</a></p>
+                        <time>{{ doc.modify_time|date:"m-d H:i" }}</time>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="adm-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+                <p>{% trans "暂无动态" %}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="adm-card adm-storage-card">
+            <div class="adm-card-head">
+                <div>
+                    <h2>{% trans "存储使用" %}</h2>
+                    <p>{% trans "当前实例磁盘占用" %}</p>
                 </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ doc_cnt }}</span>
-                    <span class="dashboard-metric-label">{% trans "文档总数" %}</span>
+                <a href="{% url 'admin_storage' %}" class="adm-card-link">{% trans "存储设置" %} →</a>
+            </div>
+            {% if sys_resources.disk %}
+            <div class="adm-storage-body">
+                <div class="adm-donut" style="--adm-pct: {{ sys_resources.disk.percent|floatformat:'0' }}%;">
+                    <div class="adm-donut-inner"><b>{{ sys_resources.disk.percent|floatformat:"0" }}%</b><span>{% trans "已使用" %}</span></div>
                 </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ today_doc_cnt|default:"0" }}</span>
-                    <span class="dashboard-metric-label">{% trans "今日新增" %}</span>
-                </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ comment_cnt|default:"0" }}</span>
-                    <span class="dashboard-metric-label">{% trans "评论总数" %}</span>
-                </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ today_comment_cnt|default:"0" }}</span>
-                    <span class="dashboard-metric-label">{% trans "今日评论" %}</span>
-                </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ img_cnt }}</span>
-                    <span class="dashboard-metric-label">{% trans "图片总数" %}</span>
-                </div>
-                <div class="dashboard-metric-item">
-                    <span class="dashboard-metric-value">{{ attachment_cnt }}</span>
-                    <span class="dashboard-metric-label">{% trans "附件总数" %}</span>
+                <div class="adm-legend">
+                    <div class="adm-legend-row"><i></i><span>{% trans "已使用" %}</span><b>{{ sys_resources.disk.used|filesizeformat }}</b></div>
+                    <div class="adm-legend-row"><i style="background:#e4eaf5;"></i><span>{% trans "可用" %}</span><b>{{ sys_resources.disk.free|filesizeformat }}</b></div>
+                    <div class="adm-legend-row"><i style="background:#cbd5e1;"></i><span>{% trans "总容量" %}</span><b>{{ sys_resources.disk.total|filesizeformat }}</b></div>
+                    <div class="adm-legend-foot">{% trans "图片" %} {{ img_cnt }} {% trans "张" %} · {% trans "附件" %} {{ attachment_cnt }} {% trans "个" %}</div>
                 </div>
             </div>
-        </div>
+            {% else %}
+            <div class="adm-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+                <p>{% trans "暂不可用" %}</p>
+            </div>
+            {% endif %}
+        </section>
     </div>
-</div>
-
-{# ── 最近动态 ── #}
-<div class="dashboard-card">
-    <div class="dashboard-card-header">
-        <h3 class="dashboard-card-title">{% trans "最近动态" %}</h3>
-    </div>
-    <div class="dashboard-card-body">
-        {% if audit_logs or doc_active_list %}
-        <ul class="dashboard-feed-list">
-            {% for log in audit_logs %}
-            <li class="dashboard-feed-item">
-                <div class="dashboard-feed-avatar">
-                    {{ log.user.first_name|default:log.user.username|first|upper }}
-                </div>
-                <div class="dashboard-feed-content">
-                    <p class="dashboard-feed-text">
-                        <strong>{{ log.user.first_name|default:log.user.username }}</strong>
-                        {{ log.get_action_display }}
-                        {% if log.detail %}— <span>{{ log.detail|truncatechars:60 }}</span>{% endif %}
-                    </p>
-                    <time class="dashboard-feed-time">{{ log.created_at|date:"m-d H:i" }}</time>
-                </div>
-            </li>
-            {% endfor %}
-            {% for doc in doc_active_list %}
-            <li class="dashboard-feed-item">
-                <div class="dashboard-feed-avatar">
-                    {{ doc.create_user.first_name|first|upper }}
-                </div>
-                <div class="dashboard-feed-content">
-                    <p class="dashboard-feed-text">
-                        {{ doc.create_user.first_name }}
-                        {% if doc.status == 1 %}
-                        {% trans "发布了文档" %}
-                        {% elif doc.status == 0 %}
-                        {% trans "保存了文档" %}
-                        {% else %}
-                        {% trans "删除了文档" %}
-                        {% endif %}
-                        <a href="{% if doc.status == 0 %}{% url 'modify_doc' doc.id %}{% else %}{% url 'doc_by_id' doc_id=doc.id %}{% endif %}" target="_blank" class="dashboard-feed-link">{{ doc.name }}</a>
-                    </p>
-                    <time class="dashboard-feed-time">{{ doc.modify_time|date:"m-d H:i" }}</time>
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <div class="dashboard-empty">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
-            <p>{% trans "暂无动态" %}</p>
-        </div>
-        {% endif %}
-    </div>
-</div>
 </div>
 {% endblock %}
 
 {% block styles %}
 <style>
-/* ===== Dashboard Wrapper ===== */
-.dashboard-wrapper {
-    padding: 0;
+/* ===== iSpaceDoc admin dashboard — high-fidelity v1 ===== */
+.adm-dash {
+    --adm-card: #ffffff;
+    --adm-line: #e4e9f1;
+    --adm-ink: #142137;
+    --adm-muted: #7d8a9c;
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    color: var(--adm-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
 }
-
-.dashboard-card-header-meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    margin-left: auto;
-}
-.dashboard-date {
-    font-size: var(--ispace-font-ms);
-    color: var(--ispace-color-text-secondary);
-}
-
-/* ===== Content Cards ===== */
-.dashboard-card {
-    background: var(--ispace-color-surface-0);
-    border: 1px solid var(--ispace-color-border-light);
-    border-radius: var(--ispace-radius-xl);
-    overflow: hidden;
-}
-.dashboard-card-header {
-    padding: var(--ispace-space-4) var(--ispace-space-5);
-    border-bottom: 1px solid var(--ispace-color-border-light);
-    display: flex;
-    align-items: center;
-    gap: var(--ispace-space-2);
-}
-.dashboard-card-title {
-    font-size: var(--ispace-font-base);
-    font-weight: var(--ispace-font-semibold);
-    color: var(--ispace-color-text-primary);
-    margin: 0;
-}
-.dashboard-card-body {
-    padding: 0;
-}
-
-/* ===== 运行状态 ===== */
-.dashboard-status-card {
-    margin-bottom: var(--ispace-space-4);
-}
-.dashboard-status-layout {
-    display: flex;
-    align-items: stretch;
-    min-height: 280px;
-}
-
-/* ===== 仪表盘（左侧） ===== */
-.dashboard-gauges {
-    display: flex;
-    gap: var(--ispace-space-6);
-    padding: var(--ispace-space-6) var(--ispace-space-8);
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-    border-right: 1px solid var(--ispace-color-border-light);
-}
-.dashboard-gauge {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--ispace-space-3);
-}
-.dashboard-gauge-ring {
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    background: conic-gradient(
-        var(--gauge-color, #3b82f6) 0% var(--gauge-pct, 0%),
-        #e5e7eb var(--gauge-pct, 0%) 100%
-    );
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-}
-.dashboard-gauge-inner {
-    width: 82px;
-    height: 82px;
-    border-radius: 50%;
-    background: var(--ispace-color-surface-0);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-}
-.dashboard-gauge-value {
-    font-size: 1.6rem;
-    font-weight: var(--ispace-font-bold);
-    color: var(--ispace-color-text-primary);
-    line-height: 1;
-}
-.dashboard-gauge-value small {
-    font-size: 0.75rem;
-    font-weight: var(--ispace-font-medium);
-    color: var(--ispace-color-text-tertiary);
-}
-.dashboard-gauge-label {
-    text-align: center;
-}
-.dashboard-gauge-name {
-    display: block;
-    font-size: var(--ispace-font-sm);
-    font-weight: var(--ispace-font-semibold);
-    color: var(--ispace-color-text-primary);
-}
-.dashboard-gauge-sub {
-    display: block;
-    font-size: var(--ispace-font-xs);
-    color: var(--ispace-color-text-tertiary);
-    margin-top: 2px;
-}
-
-/* ===== 网站数据指标（右侧） ===== */
-.dashboard-metrics {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    grid-auto-rows: 1fr;
-    padding: var(--ispace-space-4) var(--ispace-space-6);
-    gap: 1px;
-    background: var(--ispace-color-border-light);
-}
-.dashboard-metric-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    background: var(--ispace-color-surface-0);
-    padding: var(--ispace-space-3);
-    transition: background 0.15s ease;
-}
-.dashboard-metric-item:hover {
-    background: var(--ispace-color-surface-100);
-}
-.dashboard-metric-value {
-    font-size: 1.75rem;
-    font-weight: var(--ispace-font-bold);
-    color: var(--ispace-color-text-primary);
-    letter-spacing: -0.03em;
-    line-height: 1.2;
-}
-.dashboard-metric-label {
-    font-size: var(--ispace-font-xs);
-    color: var(--ispace-color-text-tertiary);
-    font-weight: var(--ispace-font-medium);
-}
-
-/* ===== Feed List ===== */
-.dashboard-feed-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-.dashboard-feed-item {
-    display: flex;
-    gap: var(--ispace-space-3);
-    padding: var(--ispace-space-3) var(--ispace-space-5);
-    border-bottom: 1px solid var(--ispace-color-border-light);
-    align-items: flex-start;
-}
-.dashboard-feed-item:last-child {
-    border-bottom: none;
-}
-.dashboard-feed-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--ispace-color-brand-100);
-    color: var(--ispace-color-brand-600);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--ispace-font-xs);
-    font-weight: var(--ispace-font-semibold);
-    flex-shrink: 0;
-}
-.dashboard-feed-content {
-    flex: 1;
-    min-width: 0;
-}
-.dashboard-feed-text {
-    margin: 0;
-    font-size: var(--ispace-font-sm);
-    color: var(--ispace-color-text-secondary);
-    line-height: 1.5;
-}
-.dashboard-feed-text strong {
-    font-weight: var(--ispace-font-semibold);
-    color: var(--ispace-color-text-primary);
-}
-.dashboard-feed-text span {
-    color: var(--ispace-color-text-tertiary);
-}
-.dashboard-feed-time {
-    display: block;
-    font-size: var(--ispace-font-xs);
-    color: var(--ispace-color-text-quaternary);
-    margin-top: 2px;
-}
-.dashboard-feed-link {
-    color: var(--ispace-color-brand-500);
-    text-decoration: none;
-    font-weight: var(--ispace-font-medium);
-}
-.dashboard-feed-link:hover {
-    text-decoration: underline;
-}
-
-/* ===== Empty State ===== */
-.dashboard-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: var(--ispace-space-10) var(--ispace-space-4);
-    color: var(--ispace-color-text-quaternary);
-}
-.dashboard-empty svg {
-    width: 40px;
-    height: 40px;
-    margin-bottom: var(--ispace-space-3);
-    opacity: 0.4;
-}
-.dashboard-empty p {
-    margin: 0;
-    font-size: var(--ispace-font-sm);
-}
-
-/* ===== Responsive ===== */
-@media (max-width: 1200px) {
-    .dashboard-status-layout {
-        flex-direction: column;
-    }
-    .dashboard-gauges {
-        border-right: none;
-        border-bottom: 1px solid var(--ispace-color-border-light);
-        padding: var(--ispace-space-5) var(--ispace-space-4);
-    }
-    .dashboard-metrics {
-        grid-template-columns: repeat(4, 1fr);
-    }
-}
-@media (max-width: 900px) {
-    .dashboard-feed-item {
-        padding: var(--ispace-space-3) var(--ispace-space-4);
-    }
+.adm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.adm-kicker { margin: 0 0 4px; color: var(--adm-muted); font-size: 10px; line-height: 1.4; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.adm-head h1 { margin: 0 0 5px; color: var(--adm-ink); font-size: 30px; line-height: 1.15; font-weight: 760; letter-spacing: -.04em; }
+.adm-lead { margin: 0; color: var(--adm-muted); font-size: 12.5px; line-height: 1.65; }
+.adm-head-actions { display: flex; gap: 8px; padding-top: 12px; flex: 0 0 auto; }
+.adm-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid #d9e2ee; border-radius: 9px; background: #fff; color: #33425a; font-size: 12px; font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap; }
+.adm-btn:hover { border-color: #bfcde5; color: var(--adm-ink); text-decoration: none; }
+.adm-btn-primary { background: #2f6bff; border-color: #2f6bff; color: #fff; box-shadow: 0 8px 18px rgba(47, 107, 255, .2); }
+.adm-btn-primary:hover { background: #2459dd; border-color: #2459dd; color: #fff; }
+.adm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.adm-kpi { display: block; min-width: 0; padding: 15px 16px 14px; border: 1px solid var(--adm-line); border-radius: 14px; background: #fff; color: var(--adm-ink); text-decoration: none; box-shadow: 0 3px 10px rgba(19, 36, 63, .025); transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.adm-kpi:hover { color: var(--adm-ink); text-decoration: none; transform: translateY(-1px); border-color: #d4deeb; box-shadow: 0 7px 18px rgba(19, 36, 63, .065); }
+.adm-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.adm-kpi-label { color: var(--adm-muted); font-size: 11px; line-height: 1.4; }
+.adm-kpi-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: #edf3ff; color: #3569ee; }
+.adm-kpi:nth-child(2) .adm-kpi-icon { background: #f3efff; color: #7c56df; }
+.adm-kpi:nth-child(3) .adm-kpi-icon { background: #e9faf5; color: #0f987a; }
+.adm-kpi:nth-child(4) .adm-kpi-icon { background: #fff5e7; color: #b4721b; }
+.adm-kpi-value { display: flex; align-items: baseline; gap: 7px; color: var(--adm-ink); font-size: 29px; line-height: 1; font-weight: 760; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.adm-kpi-value small { color: #8b97a9; font-size: 10.5px; font-weight: 500; letter-spacing: 0; }
+.adm-kpi-foot { margin-top: 11px; color: #8b97a9; font-size: 10px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-up { color: #0e9473; font-weight: 650; }
+.adm-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, .9fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+.adm-card { min-width: 0; padding: 17px 18px 15px; border: 1px solid var(--adm-line); border-radius: 15px; background: #fff; box-shadow: 0 3px 10px rgba(19, 36, 63, .025); }
+.adm-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.adm-card-head h2 { margin: 0; color: #19263b; font-size: 14px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+.adm-card-head p { margin: 4px 0 0; color: #8e99aa; font-size: 10.5px; line-height: 1.5; }
+.adm-card-link { flex: 0 0 auto; padding-top: 3px; color: #4e77e8; font-size: 10.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.adm-card-link:hover { color: #2f6bff; text-decoration: none; }
+.adm-chart-wrap { height: 210px; margin-top: 10px; }
+.adm-chart-wrap svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.adm-chart-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 16px; margin-top: 7px; padding-top: 11px; border-top: 1px solid #f0f3f8; color: #8b97a9; font-size: 10px; line-height: 1.5; }
+.adm-chart-foot b { color: #33425a; font-size: 12px; font-weight: 700; }
+.adm-chart-note { margin-left: auto; color: #a2adbc; font-size: 9.5px; }
+.adm-runtime-list { margin-top: 10px; }
+.adm-runtime-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #f0f3f8; }
+.adm-runtime-row:last-child { border-bottom: 0; }
+.adm-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #19ad83; box-shadow: 0 0 0 3px #e9f9f3; }
+.adm-dot.warn { background: #e5a13a; box-shadow: 0 0 0 3px #fff5e5; }
+.adm-dot.muted { background: #c8d0db; box-shadow: 0 0 0 3px #f1f5fa; }
+.adm-runtime-info { flex: 1; min-width: 0; }
+.adm-runtime-name { color: #33425a; font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+.adm-runtime-sub { margin-top: 2px; color: #93a0b2; font-size: 10px; line-height: 1.45; }
+.adm-runtime-val { flex: 0 0 auto; color: #1d9a7b; font-size: 10.5px; font-weight: 650; white-space: nowrap; }
+.adm-runtime-val.muted { color: #8b97a9; font-weight: 500; }
+.adm-activity-list { margin: 0; padding: 0; list-style: none; }
+.adm-activity-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; border-bottom: 1px solid #f0f3f8; }
+.adm-activity-row:last-child { border-bottom: 0; }
+.adm-avatar { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; margin-top: 1px; border-radius: 50%; background: #dce6ff; color: #3569ee; font-size: 10px; font-weight: 700; }
+.adm-activity-content { min-width: 0; }
+.adm-activity-content p { margin: 0; color: #3d4d64; font-size: 11.5px; line-height: 1.5; }
+.adm-activity-content p strong { color: #1f2d43; font-weight: 650; }
+.adm-activity-content p a { color: #2f6bff; text-decoration: none; }
+.adm-activity-content p a:hover { text-decoration: underline; }
+.adm-activity-content time { display: block; margin-top: 2px; color: #96a2b2; font-size: 10px; line-height: 1.4; }
+.adm-storage-body { display: flex; align-items: center; gap: 22px; padding: 15px 4px 7px; }
+.adm-donut { position: relative; display: grid; place-items: center; width: 128px; height: 128px; flex: 0 0 128px; border-radius: 50%; background: conic-gradient(#4f7cff 0 var(--adm-pct, 0%), #e4eaf5 var(--adm-pct, 0%) 100%); }
+.adm-donut::after { content: ""; position: absolute; width: 86px; height: 86px; border-radius: 50%; background: #fff; }
+.adm-donut-inner { position: relative; z-index: 1; text-align: center; }
+.adm-donut-inner b { display: block; color: #142137; font-size: 24px; line-height: 1; font-weight: 760; letter-spacing: -.04em; }
+.adm-donut-inner span { display: block; margin-top: 3px; color: #8e99aa; font-size: 9.5px; }
+.adm-legend { flex: 1; min-width: 0; }
+.adm-legend-row { display: flex; align-items: center; gap: 7px; padding: 3px 0; color: #7d8a9c; font-size: 10.5px; line-height: 1.5; }
+.adm-legend-row i { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #4f7cff; }
+.adm-legend-row b { margin-left: auto; color: #33425a; font-weight: 650; white-space: nowrap; }
+.adm-legend-foot { margin-top: 6px; padding-top: 8px; border-top: 1px solid #f0f3f8; color: #93a0b2; font-size: 10px; line-height: 1.5; }
+.adm-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 150px; padding: 26px 12px; color: #8e99aa; font-size: 11px; text-align: center; }
+.adm-empty svg { width: 30px; height: 30px; margin-bottom: 8px; color: #9fb0c8; }
+.adm-empty p { margin: 0; }
+@media (max-width: 1100px) {
+    .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-    .dashboard-gauges {
-        gap: var(--ispace-space-4);
-        padding: var(--ispace-space-4);
-    }
-    .dashboard-gauge-ring {
-        width: 80px;
-        height: 80px;
-    }
-    .dashboard-gauge-inner {
-        width: 58px;
-        height: 58px;
-    }
-    .dashboard-gauge-value {
-        font-size: 1.2rem;
-    }
-    .dashboard-metrics {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    .dashboard-metric-value {
-        font-size: 1.35rem;
-    }
-    .dashboard-card-header-meta {
-        align-items: flex-start;
-    }
+    .adm-head { flex-direction: column; }
+    .adm-head h1 { font-size: 25px; }
+    .adm-head-actions { padding-top: 0; }
+    .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .adm-card { padding: 14px 13px 12px; }
+    .adm-chart-wrap { height: 180px; }
+    .adm-chart-note { margin-left: 0; }
+    .adm-storage-body { flex-direction: column; align-items: flex-start; gap: 16px; }
 }
 </style>
 {% endblock %}

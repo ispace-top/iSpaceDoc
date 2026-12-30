@@ -2,58 +2,71 @@
 {% load static %}{% load i18n %}
 
 {% block title %}{% trans "搜索文档" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
-{% block breadcrumb %}{% include "includes/breadcrumb.html" with breadcrumbs=breadcrumb_items %}{% endblock %}
+{% block layout_class %}ispace-hf-shell ispace-hf-search{% endblock %}
+{% block breadcrumb %}
+<span class="hf-header-crumb"><span>{% trans "搜索" %}</span><span class="sep">/</span><span class="current">{% trans "文档" %}</span></span>
+{% endblock %}
+{% block header_actions_extra %}
+{% if user.is_authenticated %}
+<a href="/?create=1" class="hf-header-create" aria-label="{% trans '新建文档' %}" title="{% trans '新建文档' %}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</a>
+{% endif %}
+{% endblock %}
 
 {% block content %}
-<div class="ispace-page-header" style="text-align:center;">
-    <h1 class="ispace-page-title">{% trans "搜索文档" %}</h1>
-</div>
-<div class="ispace-content-card" style="max-width:640px;margin:0 auto;">
-    <form method="get" action="{% url 'search' %}">
-        {% include "includes/search_bar.html" with placeholder="输入关键词搜索..." value=kw %}
+<div class="hf-search-page">
+    <header class="hf-search-head">
+        <p class="hf-kicker">{% trans "搜索" %}</p>
+        <h1>{% trans "搜索你的知识库" %}</h1>
+        <p class="hf-search-lead">{% trans "按标题、正文或标签，快速找到需要的文档。" %}</p>
+    </header>
+
+    <form class="hf-search-form" method="get" action="{% url 'search' %}" role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="search" name="kw" value="{{ kw|default:'' }}" placeholder="{% trans '搜索文档、标签或命令...' %}" aria-label="{% trans '搜索文档' %}" autocomplete="off">
         <input type="hidden" name="type" value="doc">
-        <div class="ispace-flex-between ispace-mt-4">
-            <button type="submit" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "搜索" %}</button>
-        </div>
+        <button type="submit" class="ispace-btn ispace-btn-primary">{% trans "搜索" %}</button>
     </form>
-</div>
 
-{% if popular_tags or recent_docs %}
-<div class="ispace-search-suggestions">
     {% if popular_tags %}
-    <section class="ispace-card">
-        <div class="ispace-card-header">
-            <h2 class="ispace-card-title">{% trans "热门标签" %}</h2>
+    <section class="hf-search-section">
+        <div class="hf-section-head">
+            <h2>{% trans "热门标签" %}</h2>
         </div>
-        <div class="ispace-card-body">
-            <div class="ispace-search-tag-list">
-                {% for tag in popular_tags %}
-                <a class="ispace-search-tag" href="{% url 'search' %}?kw={{ tag.name|urlencode }}&type=doc">#{{ tag.name }}</a>
-                {% endfor %}
-            </div>
+        <div class="hf-search-tags">
+            {% for tag in popular_tags %}
+            <a class="hf-chip hf-search-tag" href="{% url 'search' %}?kw={{ tag.name|urlencode }}&type=doc">#{{ tag.name }}</a>
+            {% endfor %}
         </div>
     </section>
     {% endif %}
-    {% if recent_docs %}
-    <section class="ispace-card">
-        <div class="ispace-card-header">
-            <h2 class="ispace-card-title">{% trans "最近更新" %}</h2>
-        </div>
-        <div class="ispace-card-body">
-            <ul class="ispace-search-tip-list">
-                {% for doc in recent_docs %}
-                <li><a href="{% url 'doc_id' doc_id=doc.id %}" data-spa>{{ doc.name }}</a><span>{{ doc.modify_time|date:"Y-m-d" }}</span></li>
-                {% endfor %}
-            </ul>
-        </div>
-    </section>
-    {% endif %}
-</div>
-{% endif %}
 
-<div class="ispace-search-tips">
-    <p class="ispace-text-sm ispace-text-tertiary">
-        {% trans "搜索提示：支持文档标题与正文搜索；输入关键词后按 Enter 或点击搜索；在结果页可以按时间筛选。" %}
-    </p>
+    {% if recent_docs %}
+    <section class="hf-search-section">
+        <div class="hf-section-head">
+            <h2>{% trans "最近更新" %}</h2>
+        </div>
+        <div class="hf-search-results">
+            {% for doc in recent_docs %}
+            <article class="hf-search-result">
+                <h2><a href="{% url 'doc_id' doc_id=doc.id %}" data-spa>{{ doc.name }}</a></h2>
+                <p class="hf-search-result-snippet">{{ doc.pre_content|default:""|striptags|truncatechars:110 }}</p>
+                <div class="hf-search-result-meta">
+                    <span class="hf-doc-avatar">{{ doc.create_user.first_name|default:doc.create_user.username|slice:":1"|upper }}</span>
+                    <span>{{ doc.create_user.first_name|default:doc.create_user.username }}</span>
+                    <span>·</span>
+                    <span>{{ doc.modify_time|date:"Y-m-d" }}</span>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="hf-search-tip">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.7L18.5 9l-4.8 1.3L12 15l-1.7-4.7L5.5 9l4.8-1.3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+        <p>{% trans "搜索提示：支持文档标题与正文搜索；输入关键词后按 Enter 或点击搜索；在结果页可以按类型与时间筛选。" %}</p>
+    </div>
 </div>
 {% endblock %}

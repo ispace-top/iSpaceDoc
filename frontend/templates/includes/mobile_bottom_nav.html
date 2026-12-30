@@ -1,0 +1,23 @@
+{% load i18n %}
+<nav class="hf-mobile-nav" aria-label="{% trans '主导航' %}">
+    <a href="/" class="hf-mobile-tab {% if request.path == '/' %}is-active{% endif %}" aria-current="{% if request.path == '/' %}page{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>
+        <span>{% trans "首页" %}</span>
+    </a>
+    <a href="{% url 'user_center' %}?tab=my_docs" class="hf-mobile-tab {% if '/pages/' in request.path or request.GET.tab == 'my_docs' %}is-active{% endif %}" aria-current="{% if request.GET.tab == 'my_docs' %}page{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V22"/><path d="M8 7h8M8 11h7"/></svg>
+        <span>{% trans "文档" %}</span>
+    </a>
+    <a href="{% url 'search' %}" class="hf-mobile-tab {% if '/search/' in request.path %}is-active{% endif %}" aria-current="{% if '/search/' in request.path %}page{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>{% trans "搜索" %}</span>
+    </a>
+    <a href="{% url 'notification_page' %}" class="hf-mobile-tab {% if '/notifications/' in request.path or request.GET.tab == 'notifications' %}is-active{% endif %}" aria-current="{% if '/notifications/' in request.path %}page{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+        <span>{% trans "通知" %}</span>
+    </a>
+    <a href="{% url 'user_center' %}" class="hf-mobile-tab {% if '/my/' in request.path and request.GET.tab != 'my_docs' %}is-active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>{% trans "我的" %}</span>
+    </a>
+</nav>

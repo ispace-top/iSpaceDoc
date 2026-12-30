@@ -5,6 +5,7 @@
 
 {% block breadcrumb %}{% endblock %}
 {% block body_class %}ispace-page-body{% endblock %}
+{% block layout_class %}ispace-admin-shell{% endblock %}
 
 {% block header_actions_extra %}
 <a href="{% url 'pro_list' %}" class="ispace-btn ispace-btn-ghost ispace-btn-sm" title="{% trans '回到首页' %}">
@@ -63,30 +64,12 @@
 </aside>
 {% endblock %}
 
-{% block layout %}
-{{ block.super }}
-
-<div class="ispace-admin-mobile-notice">
-    <div class="ispace-admin-mobile-notice-bar">
-        <a href="/" class="ispace-admin-mobile-notice-back">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <polyline points="15 18 9 12 15 6"/>
-            </svg>
-            <span>{% trans "返回首页" %}</span>
-        </a>
-        <span class="ispace-admin-mobile-notice-bar-title">{% trans "后台管理" %}</span>
-    </div>
-    <div class="ispace-admin-mobile-notice-body">
-        <svg class="ispace-admin-mobile-notice-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
-        <p class="ispace-admin-mobile-notice-title">{% trans "请在电脑端访问后台管理" %}</p>
-        <p class="ispace-admin-mobile-notice-desc">{% trans "后台管理功能较为复杂，建议使用电脑浏览器操作以获得最佳体验" %}</p>
-    </div>
-</div>
-{% endblock %}
-
 {% block content %}
+
+<div class="ispace-admin-mobile-banner" role="note">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    <p>{% trans "建议在电脑端使用后台管理，移动端部分复杂操作可能不完整。" %}</p>
+</div>
 
 <div id="admin-content" class="ispace-page-main">
     <div class="ispace-content-body" id="contentBody">
@@ -284,74 +267,34 @@
     margin-left: var(--ispace-space-2);
 }
 
-/* ---- 移动端：提示仅可PC端使用 ---- */
-.ispace-admin-mobile-notice {
+/* ---- 移动端：保留后台访问与非阻断提示 ---- */
+.ispace-admin-mobile-banner {
     display: none;
 }
 @media (max-width: 768px) {
-    .ispace-admin-mobile-notice {
+    .ispace-admin-mobile-banner {
         display: flex;
-        flex-direction: column;
-        position: fixed;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background: var(--ispace-color-surface-0, #fff);
-        z-index: 9999;
+        align-items: flex-start;
+        gap: 8px;
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        border: 1px solid #f0d9ab;
+        border-radius: 11px;
+        background: #fff8e8;
+        color: #7a5a1d;
+        font-size: 11.5px;
+        line-height: 1.55;
     }
-    .ispace-admin-mobile-notice-bar {
-        display: flex;
-        align-items: center;
-        height: 48px;
-        padding: 0 var(--ispace-space-3);
-        border-bottom: 1px solid var(--ispace-color-border-light);
-        flex-shrink: 0;
+    .ispace-admin-mobile-banner svg {
+        flex: 0 0 auto;
+        margin-top: 1px;
+        color: #a56b13;
     }
-    .ispace-admin-mobile-notice-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        color: var(--ispace-color-brand-500);
-        font-size: 14px;
-        text-decoration: none;
-        flex-shrink: 0;
+    .ispace-admin-mobile-banner p {
+        margin: 0;
     }
-    .ispace-admin-mobile-notice-bar-title {
-        flex: 1;
-        text-align: center;
-        font-size: 15px;
-        font-weight: 600;
-        color: var(--ispace-color-text-primary);
-        margin-right: 56px; /* balance the back button width */
-    }
-    .ispace-admin-mobile-notice-body {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        text-align: center;
-        padding: 24px;
-    }
-    .ispace-admin-mobile-notice-icon {
-        color: var(--ispace-color-text-tertiary, #9ca3af);
-        margin-bottom: 4px;
-    }
-    .ispace-admin-mobile-notice-title {
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--ispace-color-text-primary);
-    }
-    .ispace-admin-mobile-notice-desc {
-        font-size: 13px;
-        color: var(--ispace-color-text-tertiary);
-        max-width: 260px;
-        line-height: 1.6;
-    }
-    .ispace-app-layout.has-sidebar .ispace-header,
-    .ispace-app-layout.has-sidebar .ispace-sidebar,
-    .ispace-app-layout.has-sidebar .ispace-main-content,
-    .ispace-app-layout.has-sidebar .ispace-footer {
-        display: none !important;
+    .ispace-admin-shell .ispace-content-body {
+        padding: 0;
     }
 }
 </style>

@@ -5,8 +5,7 @@
 
 :root {
   /* ---- Font Families ---- */
-  --ispace-font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB',
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ispace-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --ispace-font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco',
     'Cascadia Code', 'Consolas', monospace;
 
@@ -120,12 +119,12 @@
   --ispace-color-border-strong: #d1d5db;
 
   /* Brand colors */
-  --ispace-color-brand-50: #eff6ff;
-  --ispace-color-brand-100: #dbeafe;
-  --ispace-color-brand-200: #bfdbfe;
-  --ispace-color-brand-500: #3b82f6;
-  --ispace-color-brand-600: #2563eb;
-  --ispace-color-brand-700: #1d4ed8;
+  --ispace-color-brand-50: #edf3ff;
+  --ispace-color-brand-100: #dbe6ff;
+  --ispace-color-brand-200: #bdd0ff;
+  --ispace-color-brand-500: #2f6bff;
+  --ispace-color-brand-600: #1d4ed8;
+  --ispace-color-brand-700: #1a43b8;
 
   /* Status: Success */
   --ispace-color-success-bg: #d1fae5;

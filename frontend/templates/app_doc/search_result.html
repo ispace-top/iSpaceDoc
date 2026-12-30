@@ -2,93 +2,71 @@
 {% load static %}{% load i18n %}{% load doc_filter %}
 
 {% block title %}{{ kw }} - {% trans "搜索结果" %} - {{ site_name|default:"爱思文档" }}{% endblock %}
-
-{% block header_center %}
-<form method="get" action="{% url 'search' %}" class="ispace-flex-center ispace-gap-3">
-    <div class="ispace-search-input-wrap" style="max-width:400px;width:100%;">
-        <svg class="ispace-search-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" name="kw" class="ispace-form-input ispace-form-input-sm" value="{{ kw }}" placeholder="{% trans '搜索...' %}" aria-label="{% trans '搜索文档' %}">
-    </div>
-    <input type="hidden" name="type" value="{{ search_type|default:'doc' }}">
-    <button type="submit" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "搜索" %}</button>
-</form>
+{% block layout_class %}ispace-hf-shell ispace-hf-search{% endblock %}
+{% block breadcrumb %}
+<span class="hf-header-crumb"><span>{% trans "搜索" %}</span><span class="sep">/</span><span class="current">{{ kw }}</span></span>
 {% endblock %}
-
-{% block content %}
-<div class="ispace-d-none-desktop ispace-mb-4">
-    <form method="get" action="{% url 'search' %}" class="ispace-flex-center ispace-gap-3">
-        <div class="ispace-search-input-wrap" style="flex:1;min-width:0;">
-            <svg class="ispace-search-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" name="kw" class="ispace-form-input ispace-form-input-sm" value="{{ kw }}" placeholder="{% trans '搜索...' %}" aria-label="{% trans '搜索文档' %}">
-        </div>
-        <input type="hidden" name="type" value="{{ search_type|default:'doc' }}">
-        <button type="submit" class="ispace-btn ispace-btn-primary ispace-btn-sm">{% trans "搜索" %}</button>
-    </form>
-</div>
-{# Search Type Tabs + Filters #}
-<div class="ispace-search-filters ispace-mb-4">
-    <div class="ispace-search-tabs">
-        <a href="?kw={{ kw }}&type=doc&d_range={{ date_range }}"
-           class="ispace-search-tab {% if search_type == 'doc' %}ispace-active{% endif %}">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            {% trans "文档" %}
-        </a>
-        {#        <a href="?kw={{ kw }}&type=tag&d_range={{ date_range }}"#}
-        {#           class="ispace-search-tab {% if search_type == 'tag' %}ispace-active{% endif %}">#}
-        {#            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>#}
-        {#            {% trans "标签" %}#}
-        {#        </a>#}
-    </div>
-    <div class="ispace-search-filter-controls">
-        <select class="ispace-form-select ispace-form-select-sm" id="time-filter" onchange="applyTimeFilter(this.value)" aria-label="{% trans '时间范围' %}">
-            <option value="all" {% if date_range == 'all' %}selected{% endif %}>{% trans "全部时间" %}</option>
-            <option value="recent1" {% if date_range == 'recent1' %}selected{% endif %}>{% trans "近1天" %}</option>
-            <option value="recent7" {% if date_range == 'recent7' %}selected{% endif %}>{% trans "近7天" %}</option>
-            <option value="recent30" {% if date_range == 'recent30' %}selected{% endif %}>{% trans "近30天" %}</option>
-            <option value="recent365" {% if date_range == 'recent365' %}selected{% endif %}>{% trans "近1年" %}</option>
-        </select>
-    </div>
-</div>
-
-{# Results Summary #}
-<div class="ispace-page-header ispace-mb-4">
-    <p class="ispace-page-description">
-        搜索到 <strong>{{ paginator.count }}</strong> 条结果
-        {% if date_range and date_range != 'all' %}
-            {% if date_range == 'recent1' %}{% trans "（近1天内）" %}
-            {% elif date_range == 'recent7' %}{% trans "（近7天内）" %}
-            {% elif date_range == 'recent30' %}{% trans "（近30天内）" %}
-            {% elif date_range == 'recent365' %}{% trans "（近一年内）" %}
-            {% endif %}
-        {% endif %}
-    </p>
-</div>
-
-{% if datas %}
-<div style="display:flex;flex-direction:column;gap:var(--ispace-space-3);">
-    {% for result in datas %}
-    <div class="ispace-card">
-        <div class="ispace-card-body">
-            <h3><a href="{% url 'doc_id' doc_id=result.id %}" data-spa class="ispace-font-semibold" style="font-size:var(--ispace-font-lg);color:var(--ispace-color-text-link);">{{ result.name|highlight_search:kw }}</a></h3>
-            <p class="ispace-text-sm ispace-text-tertiary ispace-line-clamp-2 ispace-mt-2">{{ result|search_snippet:kw }}</p>
-            <p class="ispace-text-xs ispace-text-quaternary ispace-mt-2">{{ result.create_user.username }} · {{ result.modify_time|date:"Y-m-d" }}</p>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-{% include "includes/pagination.html" with page_obj=datas query_string=query_string %}
-{% else %}
-{% include "includes/empty_state.html" with title="未找到结果" description="换个关键词试试" %}
+{% block header_actions_extra %}
+{% if user.is_authenticated %}
+<a href="/?create=1" class="hf-header-create" aria-label="{% trans '新建文档' %}" title="{% trans '新建文档' %}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+</a>
 {% endif %}
 {% endblock %}
 
-{% block custom_script %}
-<script nonce="{{ csp_nonce }}">
-function applyTimeFilter(range) {
-    var params = new URLSearchParams(window.location.search);
-    params.set('d_range', range);
-    params.set('page', '1');
-    window.location.search = params.toString();
-}
-</script>
+{% block content %}
+<div class="hf-search-page">
+    <header class="hf-search-head">
+        <p class="hf-kicker">{% trans "搜索" %}</p>
+        <h1>{% trans "搜索你的知识库" %}</h1>
+        <p class="hf-search-lead">{% trans "按标题、正文或标签，快速找到需要的文档。" %}</p>
+    </header>
+
+    <form class="hf-search-form" method="get" action="{% url 'search' %}" role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="search" name="kw" value="{{ kw }}" placeholder="{% trans '搜索文档、标签或命令...' %}" aria-label="{% trans '搜索文档' %}" autocomplete="off">
+        <input type="hidden" name="type" value="{{ search_type|default:'doc' }}">
+        <button type="submit" class="ispace-btn ispace-btn-primary">{% trans "搜索" %}</button>
+    </form>
+
+    <div class="hf-search-chips">
+        <div class="hf-chip-row" role="group" aria-label="{% trans '搜索类型' %}">
+            <a href="?kw={{ kw|urlencode }}&type=doc&d_range={{ date_range }}" class="hf-chip {% if search_type != 'tag' %}is-active{% endif %}">{% trans "文档" %}</a>
+            <a href="?kw={{ kw|urlencode }}&type=tag&d_range={{ date_range }}" class="hf-chip {% if search_type == 'tag' %}is-active{% endif %}">{% trans "标签" %}</a>
+        </div>
+        <div class="hf-chip-row" role="group" aria-label="{% trans '时间范围' %}">
+            <span class="hf-chip-label">{% trans "时间" %}</span>
+            <a href="?kw={{ kw|urlencode }}&type={{ search_type|default:'doc' }}&d_range=all" class="hf-chip {% if date_range == 'all' %}is-active{% endif %}">{% trans "全部" %}</a>
+            <a href="?kw={{ kw|urlencode }}&type={{ search_type|default:'doc' }}&d_range=recent1" class="hf-chip {% if date_range == 'recent1' %}is-active{% endif %}">{% trans "近1天" %}</a>
+            <a href="?kw={{ kw|urlencode }}&type={{ search_type|default:'doc' }}&d_range=recent7" class="hf-chip {% if date_range == 'recent7' %}is-active{% endif %}">{% trans "近7天" %}</a>
+            <a href="?kw={{ kw|urlencode }}&type={{ search_type|default:'doc' }}&d_range=recent30" class="hf-chip {% if date_range == 'recent30' %}is-active{% endif %}">{% trans "近30天" %}</a>
+            <a href="?kw={{ kw|urlencode }}&type={{ search_type|default:'doc' }}&d_range=recent365" class="hf-chip {% if date_range == 'recent365' %}is-active{% endif %}">{% trans "近1年" %}</a>
+        </div>
+    </div>
+
+    <p class="hf-search-count">
+        {% if search_type == 'tag' %}{% trans "按标签搜索" %}{% endif %}
+        {% trans "找到" %} <strong>{{ paginator.count }}</strong> {% trans "条与" %} “{{ kw }}” {% trans "相关的结果" %}
+    </p>
+
+    {% if datas %}
+    <div class="hf-search-results">
+        {% for result in datas %}
+        <article class="hf-search-result">
+            <h2><a href="{% url 'doc_id' doc_id=result.id %}" data-spa>{{ result.name|highlight_search:kw }}</a></h2>
+            <p class="hf-search-result-snippet">{{ result|search_snippet:kw }}</p>
+            <div class="hf-search-result-meta">
+                <span class="hf-doc-avatar">{{ result.create_user.first_name|default:result.create_user.username|slice:":1"|upper }}</span>
+                <span>{{ result.create_user.first_name|default:result.create_user.username }}</span>
+                <span>·</span>
+                <span>{{ result.modify_time|date:"Y-m-d" }}</span>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% include "includes/pagination.html" with page_obj=datas query_string=query_string %}
+    {% else %}
+    {% include "includes/empty_state.html" with title="未找到结果" description="换个关键词试试" %}
+    {% endif %}
+</div>
 {% endblock %}

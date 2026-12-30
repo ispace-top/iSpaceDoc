@@ -39,6 +39,7 @@ const ENTRIES = [
   'css/theme/layout.css',
   'css/theme/components.css',
   'css/theme/utilities.css',
+  'css/theme/redesign.css',
   'css/theme/vditor-fixes.css',
   'css/md-themes/default.css',
   'css/md-themes/github.css',

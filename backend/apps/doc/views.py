@@ -157,6 +157,23 @@ def _sanitize_title(title):
   new_title = re.sub(rstr, "_", title) # 替换为下划线
   return new_title
 
+def _markdown_preview_text(value, limit=201):
+    """Return a compact plain-text preview from Markdown source."""
+    text = value or ''
+    text = re.sub(r'```[\s\S]*?```', ' ', text)
+    text = re.sub(r'`([^`]*)`', r'\1', text)
+    text = re.sub(r'!\[[^\]]*\]\([^)]*\)', ' ', text)
+    text = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', text)
+    text = re.sub(r'(?m)^\s{0,3}>\s*[A-Za-z](?=\s)\s*', '', text)
+    text = re.sub(r'(?m)^\s{0,3}>\s?', '', text)
+    text = re.sub(r'(?m)^\s{0,3}#{1,6}\s*', '', text)
+    text = re.sub(r'(?m)^\s{0,3}[-*+]\s+', '', text)
+    text = strip_tags(text)
+    text = re.sub(r'[*_~#|`>]', ' ', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text[:limit]
+
+
 # 文档文本生成摘要（不带markdown标记和html标签）
 def _strip_markdown_preview(docs):
     for doc in docs:
@@ -164,9 +181,11 @@ def _strip_markdown_preview(docs):
             if doc.editor_mode == 1:
                 doc.pre_content = "此为表格文档，进入文档查看详细内容"
             else: # 其他文档
-                doc.pre_content = strip_tags(markdown.markdown(doc.pre_content))[:201]
-        except Exception as e:
-            doc.pre_content = doc.pre_content[:201]
+                doc.pre_content = _markdown_preview_text(doc.pre_content)
+                if doc.pre_content.startswith(doc.name):
+                    doc.pre_content = doc.pre_content[len(doc.name):].lstrip(' ：:—-')
+        except Exception:
+            doc.pre_content = (doc.pre_content or '')[:201]
 
 # 获取文档目录树
 def _build_doc_tree(doc_id=None):
@@ -357,6 +376,8 @@ def doc_home(request):
                         'modify_time': d.modify_time,
                         'url': '/pages/{}/'.format(d.id),
                         'is_deleted': False,
+                        'doc_id': d.id,
+                        'pre_content': d.pre_content or '',
                     })
                 elif d:
                     recent_views.append({
@@ -365,6 +386,8 @@ def doc_home(request):
                         'modify_time': d.deleted_at or d.modify_time,
                         'url': '',
                         'is_deleted': True,
+                        'doc_id': d.id,
+                        'pre_content': '',
                     })
                 else:
                     recent_views.append({
@@ -373,6 +396,8 @@ def doc_home(request):
                         'modify_time': '',
                         'url': '',
                         'is_deleted': True,
+                        'doc_id': 0,
+                        'pre_content': '',
                     })
     else:
         # 游客从 session 读取
@@ -393,6 +418,8 @@ def doc_home(request):
                             'modify_time': d.modify_time,
                             'url': '/pages/{}/'.format(d.id),
                             'is_deleted': False,
+                            'doc_id': d.id,
+                            'pre_content': d.pre_content or '',
                         })
                     elif d:
                         recent_views.append({
@@ -401,6 +428,8 @@ def doc_home(request):
                             'modify_time': d.deleted_at or d.modify_time,
                             'url': '',
                             'is_deleted': True,
+                            'doc_id': d.id,
+                            'pre_content': '',
                         })
                     else:
                         recent_views.append({
@@ -409,7 +438,40 @@ def doc_home(request):
                             'modify_time': '',
                             'url': '',
                             'is_deleted': True,
+                            'doc_id': 0,
+                            'pre_content': '',
                         })
+
+    # 工作台：继续阅读与最近文档（仅登录用户）
+    continue_doc = None
+    recent_docs = []
+    greeting = _('你好')
+    if is_auth:
+        continue_doc = next((item for item in recent_views if not item.get('is_deleted')), None)
+        if continue_doc:
+            try:
+                summary = _markdown_preview_text(continue_doc.get('pre_content') or '', 150)
+                doc_name = continue_doc.get('name') or ''
+                if doc_name and summary.startswith(doc_name):
+                    summary = summary[len(doc_name):].lstrip(' ：:—-')
+                continue_doc['summary'] = summary[:110]
+            except Exception:
+                continue_doc['summary'] = ''
+
+        recent_docs = list(
+            doc_qs.filter(_doc_visible_q(request.user))
+            .select_related('create_user')
+            .order_by('-modify_time')[:3]
+        )
+        _strip_markdown_preview(recent_docs)
+
+        hour = datetime.datetime.now().hour
+        if hour < 12:
+            greeting = _('上午好')
+        elif hour < 18:
+            greeting = _('下午好')
+        else:
+            greeting = _('晚上好')
 
     return render(request, 'app_doc/doc_home.html', locals())
 

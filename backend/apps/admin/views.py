@@ -10,6 +10,7 @@ from django.core.paginator import Paginator,PageNotAnInteger,EmptyPage,InvalidPa
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.core.management import call_command
 from rest_framework.views import APIView # 视图
@@ -448,6 +449,59 @@ def admin_overview(request):
 
         # 系统资源监控
         sys_resources = _get_system_resources()
+
+        # 最近 14 天文档活跃（按日去重：创建或编辑过即计 1 篇）
+        activity_start = today - timedelta(days=13)
+        activity_days = [activity_start + timedelta(days=i) for i in range(14)]
+        activity_labels = [d.strftime('%m/%d') for d in activity_days]
+        active_by_day = {d: 0 for d in activity_days}
+        created_by_day = {d: 0 for d in activity_days}
+        active_rows = Doc.objects.filter(
+            Q(create_time__date__gte=activity_start, create_time__date__lte=today)
+            | Q(modify_time__date__gte=activity_start, modify_time__date__lte=today)
+        ).values_list('create_time', 'modify_time')
+        for created_at, modified_at in active_rows:
+            try:
+                c_day = timezone.localtime(created_at).date() if timezone.is_aware(created_at) else created_at.date()
+            except Exception:
+                c_day = None
+            try:
+                m_day = timezone.localtime(modified_at).date() if timezone.is_aware(modified_at) else modified_at.date()
+            except Exception:
+                m_day = None
+            if c_day and activity_start <= c_day <= today:
+                created_by_day[c_day] += 1
+                active_by_day[c_day] += 1
+            if m_day and activity_start <= m_day <= today and m_day != c_day:
+                active_by_day[m_day] += 1
+        activity_series = [active_by_day[d] for d in activity_days]
+        activity_total = sum(activity_series)
+        activity_max = max(activity_series) if activity_series else 0
+        recent_created_total = sum(created_by_day.values())
+
+        chart_points = ''
+        chart_area = ''
+        chart_last_x = chart_last_y = 0
+        chart_x_labels = []
+        if activity_max > 0:
+            chart_w, chart_h = 640, 190
+            pad_x, pad_top, pad_bottom = 16, 18, 22
+            plot_h = chart_h - pad_top - pad_bottom
+            coords = []
+            for i, value in enumerate(activity_series):
+                x = pad_x + i * (chart_w - 2 * pad_x) / (len(activity_series) - 1)
+                y = pad_top + (1 - value / activity_max) * plot_h
+                coords.append((x, y))
+            chart_points = ' '.join('{},{}'.format(round(x, 1), round(y, 1)) for x, y in coords)
+            chart_area = 'M{},{} L{} L{},{} L{},{} Z'.format(
+                round(coords[0][0], 1), round(coords[0][1], 1),
+                ' L'.join('{},{}'.format(round(x, 1), round(y, 1)) for x, y in coords[1:]),
+                round(coords[-1][0], 1), chart_h - pad_bottom,
+                round(coords[0][0], 1), chart_h - pad_bottom,
+            )
+            chart_last_x, chart_last_y = round(coords[-1][0], 1), round(coords[-1][1], 1)
+            for idx in (0, 6, 12, 13):
+                chart_x_labels.append({'x': round(coords[idx][0]), 'label': activity_labels[idx]})
 
         return render(request, 'app_admin/admin_overview.html', locals())
     else:
