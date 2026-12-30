@@ -541,6 +541,47 @@ window.addEventListener('ispace:themechange', function(e) {
     if (e && e.detail) _applyVditorTheme(e.detail.theme);
 });
 
+// The toolbar scrolls horizontally on narrow screens. Its popup panels are
+// absolutely positioned inside toolbar items, so temporarily release the clip
+// while a menu/hint is open to keep menus clickable.
+function _syncVditorToolbarOverflow(toolbar) {
+    if (!toolbar) return;
+    var open = false;
+    var panels = toolbar.querySelectorAll('.vditor-hint, .vditor-panel');
+    for (var i = 0; i < panels.length; i++) {
+        var style = window.getComputedStyle(panels[i]);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+            open = true;
+            break;
+        }
+    }
+    toolbar.classList.toggle('is-toolbar-menu-open', open);
+}
+
+function _initVditorToolbarOverflowObserver() {
+    var toolbar = document.querySelector('#inline-editor .vditor-toolbar');
+    if (!toolbar || toolbar._overflowObserverBound) return;
+    toolbar._overflowObserverBound = true;
+    var scheduled = false;
+    var sync = function() {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(function() {
+            scheduled = false;
+            _syncVditorToolbarOverflow(toolbar);
+        });
+    };
+    sync();
+    if (window.MutationObserver) {
+        new MutationObserver(sync).observe(toolbar, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class']
+        });
+    }
+    toolbar.addEventListener('click', function() { setTimeout(sync, 0); });
+}
+
 function _initVditorWithMode(container, mode, val, vdHeight) {
     if (!vdHeight) {
         var screenW = window.matchMedia('(max-width: 768px)');
@@ -1190,6 +1231,7 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
             }
         },
         after: function() {
+            _initVditorToolbarOverflowObserver();
             if (mode === 'ir' && window._initEditorMention) { window._initEditorMention(); }
             if (mode === 'ir') { _processCalloutsInlineEditor(); }
             if (mode === 'ir') { _initTableIRClickDetection(); }
