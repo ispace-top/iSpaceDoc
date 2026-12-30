@@ -903,14 +903,14 @@ html[data-ispace-theme="dark"] .ispace-hf-shell .ispace-header .hf-header-create
   width: calc(50% - 4px);
   min-width: 0;
   padding: 10px 11px;
-  border-color: var(--hf-line);
+  border-color: transparent;
   border-radius: 11px;
   background: var(--hf-paper-2);
   box-shadow: none;
 }
 .hf-panel .home-card:hover {
-  border-color: var(--hf-line-strong);
-  background: var(--hf-paper);
+  border-color: transparent;
+  background: var(--hf-paper-3);
   box-shadow: none;
   transform: none;
 }
@@ -923,14 +923,16 @@ html[data-ispace-theme="dark"] .ispace-hf-shell .ispace-header .hf-header-create
   color: var(--ispace-color-brand-600);
 }
 .hf-panel .home-doc-list {
-  background: var(--hf-line);
-  border-color: var(--hf-line);
+  gap: 2px;
+  background: transparent;
+  border-color: transparent;
   border-radius: 11px;
 }
 .hf-panel .home-doc-card {
   gap: 10px;
-  padding: 9px 11px;
-  background: var(--hf-paper);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: transparent;
 }
 .hf-panel .home-doc-card:hover { background: var(--hf-paper-2); }
 .hf-panel .home-doc-card-icon { color: var(--hf-muted-2); }
@@ -1646,6 +1648,70 @@ html[data-ispace-theme="dark"] .hf-search-page mark.ispace-search-hit {
   .hf-search-result h2 { font-size: 15px; }
   .hf-search-result-snippet { font-size: 12px; }
   .hf-search-tip { margin-top: 20px; padding: 12px 13px; font-size: 11.5px; }
+}
+
+/* ---------- 10c. Personal center in the shared shell ---------- */
+.uc-top { width: 100%; max-width: 1120px; margin: 0 auto 14px; }
+.uc-top-head { margin-bottom: 12px; }
+.uc-top-head h1 {
+  margin: 5px 0 0;
+  color: var(--hf-ink);
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  font-weight: 760;
+}
+.uc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--hf-line);
+  border-radius: 14px;
+  background: var(--hf-paper);
+}
+.uc-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--hf-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease;
+}
+.uc-tab:hover {
+  background: var(--hf-paper-2);
+  color: var(--hf-ink);
+  text-decoration: none;
+}
+.uc-tab.is-active {
+  background: var(--hf-brand-soft);
+  color: var(--hf-brand-ink);
+  font-weight: 700;
+}
+.ispace-hf-shell .uc-top + .ispace-page-main {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  border-color: var(--hf-line);
+  border-radius: 16px;
+}
+@media (max-width: 768px) {
+  .uc-top { margin-bottom: 12px; }
+  .uc-top-head h1 { font-size: 24px; }
+  .uc-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 5px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .uc-tabs::-webkit-scrollbar { display: none; }
+  .uc-tab { flex: 0 0 auto; height: 32px; padding: 0 11px; }
 }
 
 /* ---------- 11. Admin shell (dark sidebar, cool workspace) ---------- */

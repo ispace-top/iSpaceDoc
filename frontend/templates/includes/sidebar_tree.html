@@ -25,19 +25,19 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>
                     <span>{% trans "工作台" %}</span>
                 </a>
-                <a href="{% url 'user_center' %}?tab=my_docs" class="hf-nav-item {% if request.GET.tab == 'my_docs' or '/pages/' in request.path %}is-active{% endif %}"{% if request.GET.tab == 'my_docs' %} aria-current="page"{% endif %}>
+                <a href="{% url 'user_center' %}?tab=my_docs" class="hf-nav-item {% if request.GET.tab == 'my_docs' or '/pages/' in request.path or request.resolver_match.url_name == 'manage_doc' %}is-active{% endif %}"{% if request.GET.tab == 'my_docs' or '/pages/' in request.path or request.resolver_match.url_name == 'manage_doc' %} aria-current="page"{% endif %}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V22"/><path d="M8 7h8M8 11h7"/></svg>
                     <span>{% trans "我的文档" %}</span>
                 </a>
-                <a href="{% url 'user_center' %}?tab=my_collects" class="hf-nav-item {% if request.GET.tab == 'my_collects' %}is-active{% endif %}">
+                <a href="{% url 'user_center' %}?tab=my_collects" class="hf-nav-item {% if request.GET.tab == 'my_collects' %}is-active{% endif %}"{% if request.GET.tab == 'my_collects' %} aria-current="page"{% endif %}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>
                     <span>{% trans "收藏" %}</span>
                 </a>
-                <a href="{% url 'user_center' %}?tab=history" class="hf-nav-item {% if request.GET.tab == 'history' %}is-active{% endif %}">
+                <a href="{% url 'user_center' %}?tab=history" class="hf-nav-item {% if request.GET.tab == 'history' %}is-active{% endif %}"{% if request.GET.tab == 'history' %} aria-current="page"{% endif %}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                     <span>{% trans "最近浏览" %}</span>
                 </a>
-                <a href="{% url 'user_center' %}?tab=my_templates" class="hf-nav-item {% if request.GET.tab == 'my_templates' %}is-active{% endif %}">
+                <a href="{% url 'user_center' %}?tab=my_templates" class="hf-nav-item {% if request.GET.tab == 'my_templates' or request.resolver_match.url_name == 'manage_doctemp' %}is-active{% endif %}"{% if request.GET.tab == 'my_templates' or request.resolver_match.url_name == 'manage_doctemp' %} aria-current="page"{% endif %}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
                     <span>{% trans "模板中心" %}</span>
                 </a>

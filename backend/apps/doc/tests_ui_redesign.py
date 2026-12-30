@@ -122,6 +122,25 @@ class HighFidelityUiTests(TestCase):
         self.assertEqual(len(recent_views), 1)
         self.assertEqual(recent_views[0]['doc_id'], self.doc.id)
 
+    def test_personal_center_uses_workspace_shell_and_syncs_workspace_tabs(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse('user_center'), {'tab': 'my_docs'})
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('ispace-hf-shell', html)
+        self.assertIn('id="globalSidebar"', html)
+        self.assertIn('id="userCenterTabs"', html)
+        self.assertNotIn('id="userCenterSidebar"', html)
+
+        for tab in ('my_docs', 'my_collects', 'history', 'my_templates'):
+            resp = self.client.get(reverse('user_center'), {'tab': tab})
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode('utf-8')
+            self.assertRegex(
+                html,
+                rf'<a href="/my/\?tab={tab}" class="hf-nav-item is-active"[^>]*aria-current="page"',
+            )
+
     def test_admin_dashboard_uses_real_activity_context_and_shell(self):
         admin = User.objects.create_superuser(
             'hfadmin', 'hfadmin@example.com', 'pass123456'

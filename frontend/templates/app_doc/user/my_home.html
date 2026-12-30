@@ -6,6 +6,7 @@
 
 {% block breadcrumb %}{% endblock %}
 {% block body_class %}ispace-page-body{% endblock %}
+{% block layout_class %}ispace-hf-shell{% endblock %}
 
 {% block header_logo %}
 {% if site_logo_user_center %}
@@ -19,165 +20,10 @@
 {% endif %}
 {% endblock %}
 
-{% block sidebar %}
-<aside class="ispace-sidebar" id="userCenterSidebar">
-    <div class="ispace-profile-card">
-        <div class="ispace-profile-avatar" id="sidebarAvatar">
-            {% if user.profile.avatar %}
-                <img src="{{ user.profile.avatar.url }}" alt="{{ user.username }}">
-            {% else %}
-                {{ user.username|first|upper }}
-            {% endif %}
-        </div>
-        <div class="ispace-profile-info">
-            <h2 class="ispace-profile-name">
-                {% if user.first_name %}{{ user.first_name }}{% else %}{{ user.username }}{% endif %}
-            </h2>
-            <p class="ispace-profile-email">{{ user.email }}</p>
-        </div>
-    </div>
 
-    <nav>
-        <div class="ispace-sidebar-section">
-            <h3 class="ispace-sidebar-section-title">{% trans "个人资料" %}</h3>
-            <ul class="ispace-sidebar-nav">
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=profile" class="ispace-sidebar-link {% if current_tab == 'profile' or not current_tab %}active{% endif %}" data-tab="profile">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "基本信息" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=security" class="ispace-sidebar-link {% if current_tab == 'security' %}active{% endif %}" data-tab="security">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 1.944A9.954 9.954 0 012.166 8C3.626 12.773 7.747 16.448 10 17.056c2.253-.608 6.374-4.283 7.834-9.056A9.954 9.954 0 0110 1.944zM11 14a1 1 0 11-2 0 1 1 0 012 0zm0-7a1 1 0 10-2 0v3a1 1 0 102 0V7z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "账号安全" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=notifications" class="ispace-sidebar-link {% if current_tab == 'notifications' %}active{% endif %}" data-tab="notifications">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "站内通知" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=notify" class="ispace-sidebar-link {% if current_tab == 'notify' %}active{% endif %}" data-tab="notify">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
-                            </svg>
-                        </span>
-                        {% trans "通知设置" %}
-                    </a>
-                </li>
-            </ul>
-        </div>
-
-        <div class="ispace-sidebar-section">
-            <h3 class="ispace-sidebar-section-title">{% trans "内容管理" %}</h3>
-            <ul class="ispace-sidebar-nav">
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_docs" class="ispace-sidebar-link" data-tab="my_docs">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "我的文档" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_templates" class="ispace-sidebar-link" data-tab="my_templates">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h4a1 1 0 010 2H6.414l2.293 2.293a1 1 0 01-1.414 1.414L5 6.414V8a1 1 0 01-2 0V4zm9 1a1 1 0 010-2h4a1 1 0 011 1v4a1 1 0 01-2 0V5.414l-2.293 2.293a1 1 0 11-1.414-1.414L13.586 4H12zm-9 7a1 1 0 112 0v1.586l2.293-2.293a1 1 0 111.414 1.414L6.414 14H8a1 1 0 110 2H4a1 1 0 01-1-1v-4zm13-1a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 110-2h1.586l-2.293-2.293a1 1 0 111.414-1.414L16 13.586V12a1 1 0 011-1z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "文档模板" %}
-                    </a>
-                </li>
-            </ul>
-        </div>
-
-        <div class="ispace-sidebar-section">
-            <h3 class="ispace-sidebar-section-title">{% trans "协作与组织" %}</h3>
-            <ul class="ispace-sidebar-nav">
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_groups" class="ispace-sidebar-link" data-tab="my_groups">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 15a4 4 0 00-4 0v3h4v-3z"/>
-                            </svg>
-                        </span>
-                        {% trans "我的分组" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_org" class="ispace-sidebar-link" data-tab="my_org">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm3 1h2v2H7V5zm0 4h2v2H7V9zm4-4h2v2h-2V5zm0 4h2v2h-2V9z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "组织架构" %}
-                    </a>
-                </li>
-            </ul>
-        </div>
-
-        <div class="ispace-sidebar-section">
-            <h3 class="ispace-sidebar-section-title">{% trans "收藏与工具" %}</h3>
-            <ul class="ispace-sidebar-nav">
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_collects" class="ispace-sidebar-link" data-tab="my_collects">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                            </svg>
-                        </span>
-                        {% trans "收藏文档" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=history" class="ispace-sidebar-link {% if current_tab == 'history' %}active{% endif %}" data-tab="history">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "浏览记录" %}
-                    </a>
-                </li>
-                <li class="ispace-sidebar-item">
-                    <a href="?tab=my_tokens" class="ispace-sidebar-link" data-tab="my_tokens">
-                        <span class="ispace-sidebar-icon">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v-2l.257-.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clip-rule="evenodd"/>
-                            </svg>
-                        </span>
-                        {% trans "Token管理" %}
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </nav>
-</aside>
-{% endblock %}
 
 {% block styles %}
 <style>
-#userCenterSidebar { padding: var(--ispace-space-3); }
 .ispace-profile-stats { display: flex; gap: var(--ispace-space-4); justify-content: center; }
 .ispace-profile-stat { text-align: center; cursor: default; }
 .ispace-profile-stat-number { display: block; font-size: var(--ispace-font-lg); font-weight: var(--ispace-font-bold); color: var(--ispace-color-brand-500); }
@@ -578,7 +424,27 @@
 {% endblock %}
 
 {% block content %}
-<main class="ispace-page-main">
+<div class="uc-top">
+    <div class="uc-top-head">
+        <p class="hf-kicker">{% trans "我的空间" %}</p>
+        <h1>{% trans "个人中心" %}</h1>
+    </div>
+    <nav class="uc-tabs" id="userCenterTabs" aria-label="{% trans '个人中心导航' %}">
+        <a href="?tab=profile" class="uc-tab {% if current_tab == 'profile' or not current_tab %}is-active{% endif %}" data-tab="profile"{% if current_tab == 'profile' or not current_tab %} aria-current="page"{% endif %}>{% trans "基本信息" %}</a>
+        <a href="?tab=security" class="uc-tab {% if current_tab == 'security' %}is-active{% endif %}" data-tab="security"{% if current_tab == 'security' %} aria-current="page"{% endif %}>{% trans "账号安全" %}</a>
+        <a href="?tab=notifications" class="uc-tab {% if current_tab == 'notifications' %}is-active{% endif %}" data-tab="notifications"{% if current_tab == 'notifications' %} aria-current="page"{% endif %}>{% trans "站内通知" %}</a>
+        <a href="?tab=notify" class="uc-tab {% if current_tab == 'notify' %}is-active{% endif %}" data-tab="notify"{% if current_tab == 'notify' %} aria-current="page"{% endif %}>{% trans "通知设置" %}</a>
+        <a href="?tab=my_docs" class="uc-tab {% if current_tab == 'my_docs' %}is-active{% endif %}" data-tab="my_docs"{% if current_tab == 'my_docs' %} aria-current="page"{% endif %}>{% trans "我的文档" %}</a>
+        <a href="?tab=my_templates" class="uc-tab {% if current_tab == 'my_templates' %}is-active{% endif %}" data-tab="my_templates"{% if current_tab == 'my_templates' %} aria-current="page"{% endif %}>{% trans "模板中心" %}</a>
+        <a href="?tab=my_groups" class="uc-tab {% if current_tab == 'my_groups' %}is-active{% endif %}" data-tab="my_groups"{% if current_tab == 'my_groups' %} aria-current="page"{% endif %}>{% trans "我的分组" %}</a>
+        <a href="?tab=my_org" class="uc-tab {% if current_tab == 'my_org' %}is-active{% endif %}" data-tab="my_org"{% if current_tab == 'my_org' %} aria-current="page"{% endif %}>{% trans "组织架构" %}</a>
+        <a href="?tab=my_collects" class="uc-tab {% if current_tab == 'my_collects' %}is-active{% endif %}" data-tab="my_collects"{% if current_tab == 'my_collects' %} aria-current="page"{% endif %}>{% trans "收藏" %}</a>
+        <a href="?tab=history" class="uc-tab {% if current_tab == 'history' %}is-active{% endif %}" data-tab="history"{% if current_tab == 'history' %} aria-current="page"{% endif %}>{% trans "最近浏览" %}</a>
+        <a href="?tab=my_tokens" class="uc-tab {% if current_tab == 'my_tokens' %}is-active{% endif %}" data-tab="my_tokens"{% if current_tab == 'my_tokens' %} aria-current="page"{% endif %}>{% trans "Token 管理" %}</a>
+    </nav>
+</div>
+
+<div class="ispace-page-main">
     <div class="ispace-content-body">
         <!-- ====== 个人资料 Tab ====== -->
         <div id="tab-profile" class="ispace-tab-content" {% if current_tab and current_tab != 'profile' %}style="display:none"{% endif %}>
@@ -1109,7 +975,7 @@
             <span>{% trans "删除节点" %}</span>
         </div>
     </div>
-</main>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -1140,10 +1006,42 @@
 
     function switchTab(tabName) {
         // 更新侧边栏激活状态
-        document.querySelectorAll('#userCenterSidebar .ispace-sidebar-link').forEach(function(a) {
-            a.classList.remove('active');
-            if (a.getAttribute('data-tab') === tabName) a.classList.add('active');
+        document.querySelectorAll('#userCenterTabs .uc-tab').forEach(function(a) {
+            a.classList.remove('is-active');
+            a.removeAttribute('aria-current');
+            if (a.getAttribute('data-tab') === tabName) {
+                a.classList.add('is-active');
+                a.setAttribute('aria-current', 'page');
+            }
         });
+        // 个人中心内容 tab 与工作区导航、移动底栏保持一致
+        var workspaceTabs = ['my_docs', 'my_templates', 'my_collects', 'history'];
+        document.querySelectorAll('.hf-workspace-nav .hf-nav-item').forEach(function(a) {
+            var href = a.getAttribute('href') || '';
+            var current = workspaceTabs.indexOf(tabName) !== -1 && href.indexOf('tab=' + tabName) !== -1;
+            a.classList.toggle('is-active', current);
+            if (current) a.setAttribute('aria-current', 'page');
+            else a.removeAttribute('aria-current');
+        });
+        var mobileDocs = document.querySelector('.hf-mobile-nav .hf-mobile-tab[href*="tab=my_docs"]');
+        var mobileMe = document.querySelector('.hf-mobile-nav .hf-mobile-tab[href="/my/"]');
+        if (mobileDocs && mobileMe) {
+            var docsActive = tabName === 'my_docs';
+            mobileDocs.classList.toggle('is-active', docsActive);
+            mobileMe.classList.toggle('is-active', !docsActive);
+            mobileDocs.setAttribute('aria-current', docsActive ? 'page' : 'false');
+            mobileMe.setAttribute('aria-current', docsActive ? 'false' : 'page');
+        }
+        var activeTab = document.querySelector('#userCenterTabs .uc-tab.is-active');
+        var tabBar = document.getElementById('userCenterTabs');
+        if (activeTab && tabBar) {
+            var barRect = tabBar.getBoundingClientRect();
+            var tabRect = activeTab.getBoundingClientRect();
+            var tabOffset = tabRect.left - barRect.left;
+            if (tabOffset < 0 || tabOffset + tabRect.width > barRect.width) {
+                tabBar.scrollLeft += tabOffset - (barRect.width - tabRect.width) / 2;
+            }
+        }
         // 显示/隐藏内容
         document.querySelectorAll('.ispace-tab-content').forEach(function(el) { el.style.display = 'none'; });
         var target = document.getElementById('tab-' + tabName);
@@ -1168,7 +1066,7 @@
     }
 
     // 侧边栏链接点击
-    document.querySelectorAll('#userCenterSidebar .ispace-sidebar-link[data-tab]').forEach(function(a) {
+    document.querySelectorAll('#userCenterTabs .uc-tab[data-tab]').forEach(function(a) {
         a.addEventListener('click', function(e) {
             e.preventDefault();
             switchTab(this.getAttribute('data-tab'));
@@ -1248,7 +1146,7 @@
                     msg.style.color = 'var(--ispace-color-success, #27AE60)';
                     msg.textContent = '{% trans "保存成功" %}';
                     // 更新侧边栏名称
-                    var sidebarName = document.querySelector('#userCenterSidebar .ispace-profile-name');
+                    var sidebarName = document.querySelector('.hf-sidebar-footer .hf-user-name');
                     if (sidebarName && payload.first_name) sidebarName.textContent = payload.first_name;
                 } else {
                     msg.style.color = 'var(--ispace-color-danger, #E74C3C)';
