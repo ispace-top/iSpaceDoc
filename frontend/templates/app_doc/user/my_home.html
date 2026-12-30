@@ -1185,9 +1185,6 @@
                 if (data.status) {
                     msg.style.color = 'var(--ispace-color-success, #27AE60)';
                     msg.textContent = '{% trans "保存成功" %}';
-                    // 更新侧边栏名称
-                    var sidebarName = document.querySelector('.hf-sidebar-footer .hf-user-name');
-                    if (sidebarName && payload.first_name) sidebarName.textContent = payload.first_name;
                 } else {
                     msg.style.color = 'var(--ispace-color-danger, #E74C3C)';
                     msg.textContent = data.message || '{% trans "保存失败" %}';

@@ -2645,13 +2645,20 @@ def download_html_export(request, doc_id):
 @require_http_methods(['GET','POST'])
 def manage_overview(request):
     if request.method == 'GET':
-        doc_cnt = Doc.objects.filter(create_user=request.user).count() # 文档总数
+        doc_cnt = Doc.objects.filter(create_user=request.user, is_deleted=False).count() # 文档总数
         total_tag_cnt = Tag.objects.filter(create_user=request.user).count()
         img_cnt = Image.objects.filter(user=request.user).count()
         attachment_cnt = Attachment.objects.filter(user=request.user).count()
+        favorite_cnt = MyCollect.objects.filter(
+            create_user=request.user, collect_type=1
+        ).count()
+        template_cnt = DocTemp.objects.filter(create_user=request.user).count()
+        media_cnt = img_cnt + attachment_cnt
 
-        doc_active_list = Doc.objects.filter(create_user=request.user).order_by('-modify_time')[:5]
-        breadcrumb_items = [{"name": _('我的概览'), 'url': ''}]
+        doc_active_list = Doc.objects.filter(
+            create_user=request.user, is_deleted=False
+        ).select_related('create_user').order_by('-modify_time')[:5]
+        breadcrumb_items = [{"name": _('个人空间'), 'url': ''}]
         return render(request,'app_doc/manage/my_overview.html',locals())
     else:
         pass

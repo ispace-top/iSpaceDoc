@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from backend.apps.doc.models import BrowseHistory, Doc
+from backend.apps.doc.models import BrowseHistory, Doc, DocTemp, MyCollect
 
 
 class HighFidelityUiTests(TestCase):
@@ -60,6 +60,9 @@ class HighFidelityUiTests(TestCase):
         self.assertIn('hf-mobile-nav', html)
         self.assertIn('hf-mobile-search', html)
         self.assertIn('name="kw"', html)
+        self.assertIn('class="hf-workspace-card', html)
+        self.assertIn('href="/my/overview/"', html)
+        self.assertNotIn('hf-sidebar-footer', html)
         self.assertEqual(html.count('class="hf-mobile-tab'), 5)
         self.assertNotIn('quick-card', html)
         self.assertNotIn('usage-card', html)
@@ -152,6 +155,39 @@ class HighFidelityUiTests(TestCase):
         self.assertIn('id="userCenterTabs"', html)
         self.assertIn('<div class="ispace-page-main">', html)
         self.assertIn('<title>个人中心 - ', html)
+
+    def test_personal_space_overview_uses_real_counts_and_quick_draft(self):
+        self.client.force_login(self.user)
+        MyCollect.objects.create(
+            collect_type=1, collect_id=self.doc.id, create_user=self.user
+        )
+        DocTemp.objects.create(
+            name='空间模板', content='# 模板', create_user=self.user
+        )
+        Doc.objects.create(
+            name='已删除的空间文档',
+            pre_content='已删除',
+            content='<p>已删除</p>',
+            create_user=self.user,
+            is_public=True,
+            status=1,
+            is_deleted=True,
+        )
+
+        resp = self.client.get(reverse('manage_overview'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('ispace-hf-shell', html)
+        self.assertIn('ps-page', html)
+        self.assertIn('ps-stats', html)
+        self.assertIn('快速草稿', html)
+        self.assertIn('id="save_doc"', html)
+        self.assertIn('id="pre_content"', html)
+        self.assertIn('class="hf-workspace-card is-active"', html)
+        self.assertIn('工作台测试文档', html)
+        self.assertEqual(resp.context['doc_cnt'], 3)
+        self.assertEqual(resp.context['favorite_cnt'], 1)
+        self.assertEqual(resp.context['template_cnt'], 1)
 
     def test_admin_dashboard_uses_real_activity_context_and_shell(self):
         admin = User.objects.create_superuser(
