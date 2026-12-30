@@ -323,6 +323,14 @@
     </div>
 </div>
 
+{% comment %}
+Vditor 内置图标精灵（#vditor-icon-*）。Vditor 默认会用同步 XHR 读取 ant.js，
+然后以「无 nonce 的内联 script 标签」注入；在 CSP script-src 已移除 unsafe-inline 的情况下会被浏览器拦截，
+导致工具栏内置图标全部空白。这里提前用带 nonce 的外部脚本加载同一精灵，id 与 Vditor 检测的
+vditorIconScript 一致，Vditor 初始化时会直接复用，不再注入无 nonce 脚本。
+{% endcomment %}
+<script nonce="{{ csp_nonce }}" id="vditorIconScript" src="{% static 'vditor/dist/js/icons/ant.js' %}?version={{ isdoc_version }}"></script>
+
 <script nonce="{{ csp_nonce }}">
 // ---- Inline Editor Engine ----
 window._inlineEditor = null;
@@ -1091,6 +1099,9 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
     window._inlineEditor = new Vditor('inline-editor-md', {
         value: val,
         cdn: '{% static "vditor" %}',
+        // 图标精灵已由本模板带 nonce 的外部脚本预加载（#vditorIconScript）。
+        // 关闭 Vditor 自带的同步 XHR 图标脚本注入，避免其生成无 nonce 内联脚本被 CSP 拦截。
+        icon: false,
         toolbar: vdToolbar,
         height: vdHeight,
         width: '100%',
