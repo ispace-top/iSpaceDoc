@@ -262,7 +262,7 @@
         <span id="inline-breadcrumb-doc">{% trans "未命名文档" %}</span>
     </nav>
     {# --- Title row (matches view-mode header spacing) --- #}
-    <div style="display:flex;align-items:flex-end;gap:var(--ispace-space-2);padding-bottom:var(--ispace-space-2);margin-bottom:var(--ispace-space-1);border-bottom:1px solid var(--ispace-color-border-light);">
+    <div class="ispace-editor-title-row" style="display:flex;align-items:flex-end;gap:var(--ispace-space-2);padding-bottom:var(--ispace-space-2);margin-bottom:var(--ispace-space-1);border-bottom:1px solid var(--ispace-color-border-light);">
         <input type="text" id="inline-doc-name" class="ispace-form-input"
                style="flex:1;font-size:var(--ispace-heading-h2);font-weight:var(--ispace-font-semibold);padding:0;border:none;border-radius:0;background:transparent;line-height:var(--ispace-leading-tight);color:var(--ispace-color-text-primary);min-width:0;"
                placeholder="{% trans '文档标题' %}" value="{{ doc.name|default:'' }}"
@@ -580,6 +580,26 @@ function _initVditorToolbarOverflowObserver() {
         });
     }
     toolbar.addEventListener('click', function() { setTimeout(sync, 0); });
+}
+
+function _collapseVditorOutlineForNarrow() {
+    if (window.innerWidth >= 1280) return;
+    var button = document.querySelector('#inline-editor .vditor-toolbar__item button[data-type="outline"]');
+    var outline = document.querySelector('#inline-editor .vditor-outline');
+    if (button && outline && window.getComputedStyle(outline).display !== 'none') {
+        button.click();
+    }
+}
+
+function _initVditorOutlineResponsive() {
+    if (window._vditorOutlineResponsiveBound) return;
+    window._vditorOutlineResponsiveBound = true;
+    var wasWide = window.innerWidth >= 1280;
+    window.addEventListener('resize', function() {
+        var isWide = window.innerWidth >= 1280;
+        if (wasWide && !isWide) _collapseVditorOutlineForNarrow();
+        wasWide = isWide;
+    });
 }
 
 function _initVditorWithMode(container, mode, val, vdHeight) {
@@ -1067,6 +1087,7 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
         mindmapBtn,flowchartBtn,drawingBtn,echartsBtnGroup,"|",
         childDocListBtn,formatCodeBtn,"|",
         "emoji",uploadImgBtn,uploadAttachBtn,"|",
+        "outline","|",
         "undo","redo","|",
         "fullscreen",modeToggleBtn
     ] : [
@@ -1232,6 +1253,8 @@ function _initVditorWithMode(container, mode, val, vdHeight) {
         },
         after: function() {
             _initVditorToolbarOverflowObserver();
+            _initVditorOutlineResponsive();
+            _collapseVditorOutlineForNarrow();
             if (mode === 'ir' && window._initEditorMention) { window._initEditorMention(); }
             if (mode === 'ir') { _processCalloutsInlineEditor(); }
             if (mode === 'ir') { _initTableIRClickDetection(); }

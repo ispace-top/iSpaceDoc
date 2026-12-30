@@ -334,34 +334,29 @@ const CoreUI = (() => {
     if (!resizer || !sidebar || !layout) return;
 
     var MIN_WIDTH = 180;
-    var MAX_WIDTH = Math.floor(window.innerWidth * 0.45);
     var _dragging = false;
     var _startX = 0;
     var _startWidth = 0;
+    var preferredWidth = null;
 
     function clampWidth(w) {
-      return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, w));
+      return Math.max(MIN_WIDTH, Math.min(Math.floor(window.innerWidth * 0.45), w));
     }
 
-    // Restore saved width
-    var savedWidth = localStorage.getItem('sidebar-width');
-    if (savedWidth) {
-      var w = parseInt(savedWidth, 10);
-      if (w >= MIN_WIDTH && w <= MAX_WIDTH) {
-        layout.style.setProperty('--ispace-sidebar-width', w + 'px');
-      }
+    // Remember the user's desktop width separately from the temporary viewport clamp.
+    // This lets it restore after the window is narrowed to mobile and expanded again.
+    var savedWidth = parseInt(localStorage.getItem('sidebar-width'), 10);
+    if (!isNaN(savedWidth) && savedWidth >= MIN_WIDTH) {
+      preferredWidth = savedWidth;
     }
 
-    // Update max width on resize
-    window.addEventListener('resize', function() {
-      MAX_WIDTH = Math.floor(window.innerWidth * 0.45);
-      // Clamp current width to new max
-      var cur = sidebar.offsetWidth;
-      var clamped = clampWidth(cur);
-      if (clamped !== cur) {
-        layout.style.setProperty('--ispace-sidebar-width', clamped + 'px');
-      }
-    });
+    function applyDesktopWidth() {
+      if (window.innerWidth <= 768 || preferredWidth === null) return;
+      layout.style.setProperty('--ispace-sidebar-width', clampWidth(preferredWidth) + 'px');
+    }
+
+    applyDesktopWidth();
+    window.addEventListener('resize', applyDesktopWidth);
 
     function onMouseDown(e) {
       if (sidebar.classList.contains('ispace-sidebar--collapsed')) return;
@@ -378,7 +373,8 @@ const CoreUI = (() => {
       if (!_dragging) return;
       var delta = e.clientX - _startX;
       var newWidth = clampWidth(_startWidth + delta);
-      layout.style.setProperty('--ispace-sidebar-width', newWidth + 'px');
+      preferredWidth = newWidth;
+      layout.style.setProperty('--ispace-sidebar-width', preferredWidth + 'px');
     }
 
     function onMouseUp() {
@@ -389,6 +385,7 @@ const CoreUI = (() => {
       document.body.style.userSelect = '';
       // Save width
       var currentWidth = sidebar.offsetWidth;
+      preferredWidth = currentWidth;
       localStorage.setItem('sidebar-width', currentWidth);
     }
 
