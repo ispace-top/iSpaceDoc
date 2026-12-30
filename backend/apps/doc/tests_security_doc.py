@@ -56,6 +56,23 @@ class DocAuthorizationTests(TestCase):
         self.tag = Tag.objects.create(name='secret-tag', create_user=self.owner)
         DocTag.objects.create(tag=self.tag, doc=self.private)
 
+    def test_edit_page_preloads_vditor_icon_sprite_with_nonce(self):
+        """Vditor 图标精灵必须以带 nonce 的外部脚本预加载，避免 CSP 拦截无 nonce 内联注入。"""
+        import re
+        self.client.force_login(self.owner)
+        resp = self.client.get(f'/pages/{self.private.id}/?edit=1')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        m = re.search(
+            r'<script nonce="([^"]+)" id="vditorIconScript" src="([^"]*vditor/dist/js/icons/ant\.js[^"]*)">',
+            html,
+        )
+        self.assertIsNotNone(m, '编辑页未预加载带 nonce 的 Vditor 图标精灵')
+        self.assertIn(f"script-src 'self' 'nonce-{m.group(1)}'", resp['Content-Security-Policy'])
+        # 关闭 Vditor 自带同步 XHR 图标注入；同时页面不应泄露模板注释原文。
+        self.assertIn('icon: false', html)
+        self.assertNotIn('Vditor 内置图标精灵（', html)
+
     def test_document_comments_require_doc_view_permission(self):
         self.client.force_login(self.viewer)
         # 新版 URL（单参数）不再因缺少参数 500，而是按权限拒绝
