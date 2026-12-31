@@ -1380,7 +1380,7 @@ def check_update(request):
         'download_url': '',
     }
 
-    GITHUB_API = 'https://api.github.com/repos/ispace-top/ispace_doc/releases'
+    GITHUB_API = 'https://api.github.com/repos/ispace-top/iSpaceDoc/releases'
 
     try:
         import requests

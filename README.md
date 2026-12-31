@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
   <img src="https://img.shields.io/badge/Docker-Supported-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/License-GPL--3.0-green?style=flat-square" alt="License" />
-  <a href="https://github.com/ispace-top/ispace_doc/stargazers"><img src="https://img.shields.io/github/stars/ispace-top/ispace_doc?style=flat-square&color=e8b44c" alt="Stars" /></a>
+  <a href="https://github.com/ispace-top/iSpaceDoc/stargazers"><img src="https://img.shields.io/github/stars/ispace-top/iSpaceDoc?style=flat-square&color=e8b44c" alt="Stars" /></a>
 </p>
 
 <p align="center">
@@ -353,7 +353,7 @@ python manage.py sync_ldap                           # 正式同步
 ---
 
 <p align="center">
-  ⭐ 如果爱思文档对你有帮助，欢迎点一个 <a href="https://github.com/ispace-top/ispace_doc/stargazers">Star</a>，或把问题与建议发到 <a href="https://github.com/ispace-top/ispace_doc/issues">Issues</a>。
+  ⭐ 如果爱思文档对你有帮助，欢迎点一个 <a href="https://github.com/ispace-top/iSpaceDoc/stargazers">Star</a>，或把问题与建议发到 <a href="https://github.com/ispace-top/iSpaceDoc/issues">Issues</a>。
 </p>
 
 ---

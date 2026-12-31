@@ -16,7 +16,7 @@
 ### 本地开发
 
 ```bash
-git clone https://github.com/ispace-top/ispace_doc.git
+git clone https://github.com/ispace-top/iSpaceDoc.git
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver
