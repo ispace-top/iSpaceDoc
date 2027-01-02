@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django&logoColor=white" alt="Django" />
   <img src="https://img.shields.io/badge/Docker-Supported-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/License-GPL--3.0-green?style=flat-square" alt="License" />
+  <a href="https://linux.do"><img src="https://img.shields.io/badge/LINUX-DO-FFB003?style=flat-square" alt="LINUX DO 社区" /></a>
   <a href="https://github.com/ispace-top/iSpaceDoc/stargazers"><img src="https://img.shields.io/github/stars/ispace-top/iSpaceDoc?style=flat-square&color=e8b44c" alt="Stars" /></a>
 </p>
 
